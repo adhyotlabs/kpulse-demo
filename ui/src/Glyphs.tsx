@@ -45,6 +45,8 @@ export const COLORS: Record<string, string> = {
   blocked: "#B42318", in_progress: "#D9A400", in_review: "#6E66DE", in_qa: "#0D9488",
   urgent: "#B42318", high: "#E8590C", medium: "#D9A400", low: "#3B5BA9",
 };
+/** How a test type is written everywhere: the LLM tests are AI evals. */
+export const TYPE_LABEL: Record<string, string> = { llm: "AI evals", ui: "UI", api: "API", db: "DB", unit: "Unit" };
 export const hasGlyph = (k?: string | null) => !!k && (k in PATHS || k in ALIAS);
 
 export function Glyph({ k, size = 15, color }: { k: string; size?: number; color?: string }) {

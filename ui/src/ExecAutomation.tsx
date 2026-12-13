@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { teamName } from "./format";
 import { Ic } from "./GroupIcons";
-import { COLORS, Glyph, PATHS, hasGlyph } from "./Glyphs";
+import { COLORS, Glyph, PATHS, TYPE_LABEL, hasGlyph } from "./Glyphs";
 
 export type Monthly = { months: string[]; smoke: number[]; regression: number[] };
 export type AutoGroups = Record<"type" | "category" | "initiative" | "team", { k: string; total: number; passed: number; failed: number; skipped: number }[]>;
@@ -13,7 +13,7 @@ const light = (c: string) => mix(c, 255, 0.22), dark = (c: string) => mix(c, 0, 
 const BY: [keyof AutoGroups, string][] = [["type", "Type"], ["category", "Category"], ["initiative", "Initiative"], ["team", "Team"]];
 const ICON_OF: Record<string, string> = { month: "time", type: "type", category: "category", initiative: "target", team: "team" };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const label = (by: keyof AutoGroups, k: string) => by === "team" ? teamName(k) : by === "type" && k.length <= 3 && k !== "llm" ? k.toUpperCase() : by === "type" && k === "llm" ? "LLM" : cap(k.replace(/-/g, " "));
+const label = (by: keyof AutoGroups, k: string) => by === "team" ? teamName(k) : by === "type" && k in TYPE_LABEL ? TYPE_LABEL[k] : cap(k.replace(/-/g, " "));
 const tone = (p: number) => (p >= 95 ? GREEN : p >= 85 ? AMBER : RED);
 
 /** Cumulative tests automated per month as one stacked area chart (Regression underneath, Smoke on top); hover a month for the breakup. */

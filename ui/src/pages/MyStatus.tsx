@@ -1,5 +1,5 @@
 import { ResultsPanel, type AutoGroups } from "../ExecAutomation";
-import { Glyph, WithGlyph } from "../Glyphs";
+import { Glyph, TYPE_LABEL, WithGlyph } from "../Glyphs";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { GoLink, itemHref } from "../links";
@@ -174,7 +174,7 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
           <ResultsPanel groups={w.automation.groups} initial="type" fit />
           {w.automation.failing.length > 0 && <div style={{ marginTop: 10 }}>
             <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>Failing now</div>
-            {w.automation.failing.map((f) => <div key={f.name} className="row" style={{ flexWrap: "nowrap", padding: "1px 0", borderTop: "1px solid var(--line-2)" }}><span style={{ flex: 1, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span><span className="k" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>{f.type && <Glyph k={f.type} size={13} />}{(f.type ?? "").toUpperCase()}</span></div>)}
+            {w.automation.failing.map((f) => <div key={f.name} className="row" style={{ flexWrap: "nowrap", padding: "1px 0", borderTop: "1px solid var(--line-2)" }}><span style={{ flex: 1, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span><span className="k" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>{f.type && <Glyph k={f.type} size={13} />}{TYPE_LABEL[f.type ?? ""] ?? f.type}</span></div>)}
           </div>}
         </>}
       </Card>
