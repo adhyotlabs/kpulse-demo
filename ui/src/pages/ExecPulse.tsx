@@ -168,6 +168,13 @@ export default function ExecPulse() {
               </div>))}
           </div>
         </Card>
+        <Card className="ex4" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
+          <div className="fill" role="img" aria-label={`Test pyramid: ${au.pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`} style={{ alignItems: "center", justifyContent: "stretch" }}>
+            {au.pyramid.map((p) => (
+              <div key={p.type} style={{ flex: 1, width: `${30 + (70 * p.count) / maxPy}%`, background: PYRAMID_COLOR[p.type], color: p.type === "smoke" || p.type === "ui" ? "#22206B" : "#fff", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 14, minHeight: 34 }}>
+                {p.type === "ui" || p.type === "api" ? p.type.toUpperCase() : p.type[0].toUpperCase() + p.type.slice(1)} · {p.count}</div>))}
+          </div>
+        </Card>
         <Card className="ex8" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
@@ -178,13 +185,6 @@ export default function ExecPulse() {
               {ai.by_team.slice(0, 4).map((t) => <Mini key={t.team} label={teamName(t.team)} text={tok(t.tokens)} value={t.tokens} max={maxAi} />)}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By ticket</div>
               {ai.by_ticket.slice(0, 4).map((t) => <Mini key={t.ticket} label={t.ticket} text={tok(t.tokens)} value={t.tokens} max={maxTk} />)}</div>
-          </div>
-        </Card>
-        <Card className="ex4" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
-          <div className="fill" role="img" aria-label={`Test pyramid: ${au.pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`} style={{ alignItems: "center", justifyContent: "stretch" }}>
-            {au.pyramid.map((p) => (
-              <div key={p.type} style={{ flex: 1, width: `${30 + (70 * p.count) / maxPy}%`, background: PYRAMID_COLOR[p.type], color: p.type === "smoke" || p.type === "ui" ? "#22206B" : "#fff", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 14, minHeight: 34 }}>
-                {p.type === "ui" || p.type === "api" ? p.type.toUpperCase() : p.type[0].toUpperCase() + p.type.slice(1)} · {p.count}</div>))}
           </div>
         </Card>
       </div>
