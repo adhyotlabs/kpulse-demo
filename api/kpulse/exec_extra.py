@@ -112,10 +112,12 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
         if r.get("ticket"):
             tick_tok[r["ticket"]] += _tokens(r)
         person_tok[name_of.get(r.get("character")) or r.get("character") or "unknown"] += _tokens(r)
-    daily = Counter()
+    daily, daily_attr = Counter(), Counter()
     for r in rows:
         daily[r["at"][:10]] += _tokens(r)
-    by_day = [{"day": (today - timedelta(days=i)).isoformat(), "tokens": daily[(today - timedelta(days=i)).isoformat()]} for i in range(13, -1, -1)]
+        if r.get("ticket"):
+            daily_attr[r["at"][:10]] += _tokens(r)
+    by_day = [{"day": (today - timedelta(days=i)).isoformat(), "tokens": daily[(today - timedelta(days=i)).isoformat()], "attributed": daily_attr[(today - timedelta(days=i)).isoformat()]} for i in range(13, -1, -1)]
     title = {t["key"]: t["title"] for t in tickets}
     ai = {"tokens": sum(team_tok.values()), "sessions": len(rows), "commit_pct": rate(auto["commits"]["ai"], auto["commits"]["total"]),
           "by_day": by_day, "by_team": [{"team": k, "tokens": v, "attributed": attr["team"][k]} for k, v in team_tok.most_common()],

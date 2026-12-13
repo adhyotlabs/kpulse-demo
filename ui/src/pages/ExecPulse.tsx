@@ -14,7 +14,7 @@ export type Data = {
   cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; customers: { customer: string; open: number }[]; kinds: Record<"external" | "internal", { open: number; trend: { week: string; created: number; resolved: number }[] }> };
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
-  ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number; attributed: number }[]; by_model: { model: string; tokens: number; attributed: number }[]; attributed_pct: number | null; by_ticket: { ticket: string; title: string; tokens: number }[]; by_person: { person: string; tokens: number; attributed: number }[] };
+  ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number; attributed: number }[]; by_team: { team: string; tokens: number; attributed: number }[]; by_model: { model: string; tokens: number; attributed: number }[]; attributed_pct: number | null; by_ticket: { ticket: string; title: string; tokens: number }[]; by_person: { person: string; tokens: number; attributed: number }[] };
   automation: { tests: number; pass_pct: number | null; last_run: string | null; groups: AutoGroups; monthly: Monthly; pyramid: { type: string; count: number; passed: number; failed: number }[] };
   ci: { runs: number; failed: number; deploy_green_pct: number | null; green_pct: number | null; by_job: { name: string; runs: number; failed: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
   prod: { summary: { sites: number; monitors: number; issues: number; alerts_weekly: number[] } | null; uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
@@ -174,7 +174,10 @@ export default function ExecPulse() {
         <Card className="ex4 exr1" title="AI usage" icon="ai" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-attributed`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
-            {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? AMBER : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
+            {ai.by_day.map((d) => (
+              <span key={d.day} title={`${d.day}: ${tok(d.tokens)}, ${tok(d.attributed)} attributed`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, display: "flex", flexDirection: "column-reverse", borderRadius: "2px 2px 0 0", overflow: "hidden", background: d.tokens ? undefined : "#EDE8E0" }}>
+                {d.attributed > 0 && <span style={{ flex: d.attributed, background: GREEN }} />}{d.tokens - d.attributed > 0 && <span style={{ flex: d.tokens - d.attributed, background: AMBER }} />}
+              </span>))}
           </div>
           {(() => {
             const rows: { k: string; label: string; tokens: number; attr: number }[] = aiBy === "team" ? ai.by_team.map((t) => ({ k: t.team, label: teamName(t.team), tokens: t.tokens, attr: t.attributed }))
