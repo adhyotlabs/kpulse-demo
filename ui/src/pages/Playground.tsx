@@ -8,6 +8,7 @@ import { ApiError, get, post } from "../api";
 import { useApi } from "../useApi";
 import { usePeople } from "../usePeople";
 import WorkModal from "../WorkModal";
+import { QUESTIONS, answer } from "../initiativeAnswers";
 
 type Msg = { role: "user" | "assistant"; content: string; sources?: string[] };
 type Conv = { id: number; title: string; person: string; shared: boolean };
@@ -62,6 +63,14 @@ export default function Playground() {
       setMsgs((m) => m.slice(0, -1)); setText(q);
     } finally { setBusy(false); }
   };
+  const nag = async (q: string) => {  // a default question about the pinned initiative: answered from its own data (no AI key in the demo)
+    if (busy || !pinned) return;
+    setBusy(true); setProblem(null);
+    setMsgs((m) => [...m, { role: "user", content: q }]);
+    try { const r = await answer(q, pinned.split("/")[1], name); setMsgs((m) => [...m, { role: "assistant", content: r.reply, sources: r.sources }]); }
+    catch { setProblem("Something went wrong asking KPulse. Try again in a minute."); setMsgs((m) => m.slice(0, -1)); }
+    finally { setBusy(false); }
+  };
   const share = async () => { if (id) { await post(`/api/conversations/${id}/share`); reload(); } };
   const first = who !== "me" ? name(who).split(" ")[0] : "";  // the directory name: "Kunal", not the sign-in id
   const inits = work.data?.initiatives ?? [];
@@ -97,6 +106,10 @@ export default function Playground() {
           <div className="pgcol">
             {id && !readOnly && <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" style={{ minHeight: 32, fontSize: 14 }} onClick={share}>Share with my team</button></div>}
             {pinned && <WorkModal key={pinned} embed page="/initiatives" item={pinned} onClose={() => setPinned(null)} onOpen={setPinned} />}
+            {pinned && !readOnly && (
+              <div className="row" style={{ gap: 8 }} aria-label="Suggested questions">
+                {QUESTIONS.map((q) => <button key={q} className="btn" style={{ minHeight: 32, fontSize: 14 }} disabled={busy} onClick={() => nag(q)}>{q}</button>)}
+              </div>)}
             {empty && !pinned && (
               <div className="pghello"><Icon name="Playground" size={30} /><h2>How can I help{first ? `, ${first}` : ""}?</h2></div>)}
             {msgs.map((m, i) => m.role === "user"
