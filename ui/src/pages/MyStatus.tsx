@@ -188,7 +188,7 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
         </>}
       </Card>
       <Card title="PRs" n={w.prs.length}>
-        {w.prs.length === 0 ? <Empty>No pull requests yet.</Empty> : w.prs.map((r) => (
+        {w.prs.length === 0 ? <Empty>No pull requests yet.</Empty> : w.prs.slice(0, 3).map((r) => (
           <Row key={`${r.repo}#${r.number}`} left={<><a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a> {r.title}</>}
             sub={<>{r.ticket && <><TicketKey k={r.ticket} plane={plane} arrow={false} /> · </>}{r.reviewers.length ? `reviewer ${r.reviewers.map((u) => name(u).split(" ")[0]).join(", ")}` : "no reviewer yet"}</>}
             right={<><span className={`pill ${r.state === "open" ? "prog" : r.state === "merged" ? "done" : "idle"}`}>{r.state[0].toUpperCase() + r.state.slice(1)}</span>{ciMark(r.ci)}</>} />))}
