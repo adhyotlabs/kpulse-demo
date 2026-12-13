@@ -1,3 +1,5 @@
+import { ResultsPanel, type AutoGroups } from "./ExecAutomation";
+import { useApi } from "./useApi";
 /** The group-by widget and the ticket side panel, shared by the initiative/epic modal and the Dashboards page. */
 import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -143,12 +145,15 @@ export function TicketPanel({ tickets, plane, ...rest }: { title: string; ticket
       { head: "Status", width: "76px", cell: (t) => <span className={`pill sm ${statusClass(t.status)}`}>{statusLabel(t.status)}</span> }]} />;
 }
 
-/** Automation runs can't yet be matched to an initiative, so the widget is a placeholder until we work out how. */
+/** Latest test results by initiative (or team, type, category), from the same data as Executive Pulse. */
 export function AutomationWidget() {
+  const { data } = useApi<{ automation: { groups: AutoGroups } }>("/api/exec");
   return (
-    <section className="card widget blank" aria-label="Automation">
-      <div className="row" style={{ marginBottom: 8 }}><b>Automation</b></div>
-      <p className="k" style={{ margin: 0, padding: "18px 0", lineHeight: 1.5 }}>Not connected yet.<br />Automation runs aren't matched to initiatives, so this stays empty for now.</p>
+    <section className="card widget" aria-label="Automation">
+      <div className="row" style={{ marginBottom: 8, flexWrap: "nowrap" }}>
+        <b>Automation</b><span className="pill" title="The latest nightly run" style={{ background: "#eceafb", color: "#4338ca", alignSelf: "center" }}>latest run</span>
+      </div>
+      {data ? <ResultsPanel groups={data.automation.groups} initial="initiative" /> : <p className="k" style={{ margin: 0 }}>Loading…</p>}
     </section>
   );
 }

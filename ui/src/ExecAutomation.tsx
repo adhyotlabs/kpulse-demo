@@ -24,13 +24,10 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const label = (by: keyof AutoGroups, k: string) => by === "team" ? teamName(k) : by === "type" && k.length <= 3 && k !== "llm" ? k.toUpperCase() : by === "type" && k === "llm" ? "LLM" : cap(k.replace(/-/g, " "));
 const tone = (p: number) => (p >= 95 ? GREEN : p >= 85 ? AMBER : RED);
 
-/** A true pyramid (triangle cut into bands, labels beside it) and a group-by table with the pass / fail breakup. */
-export default function ExecAutomation({ pyramid, groups }: { pyramid: Layer[]; groups: AutoGroups }) {
-  const [by, setBy] = useState<keyof AutoGroups>("type");
-  const n = pyramid.length, H = 46, W = 270;
-  const A = [128, 6], B = [8, H * n - 8], C = [214, H * n - 8], D = [262, H * n - 40];  // apex, front-left, front-right and right-back corners: a pyramid seen from a corner
+/** The test results, grouped by type / category / initiative / team, with pass / fail / skipped bars and a total. Used on Executive Pulse and on Dashboards. */
+export function ResultsPanel({ groups, initial = "type" }: { groups: AutoGroups; initial?: keyof AutoGroups }) {
+  const [by, setBy] = useState<keyof AutoGroups>(initial);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28, alignItems: "start" }}>
       <div>
         <div className="row" style={{ marginBottom: 8, flexWrap: "nowrap" }}>
           <span className="k" style={{ fontSize: 12, fontWeight: 600 }}>Tests by {BY.find(([k]) => k === by)![1].toLowerCase()}</span>
@@ -56,6 +53,16 @@ export default function ExecAutomation({ pyramid, groups }: { pyramid: Layer[]; 
             </div></>);
         })()}
       </div>
+  );
+}
+
+/** A true pyramid (triangle cut into bands, labels beside it) and a group-by table with the pass / fail breakup. */
+export default function ExecAutomation({ pyramid, groups }: { pyramid: Layer[]; groups: AutoGroups }) {
+  const n = pyramid.length, H = 46, W = 270;
+  const A = [128, 6], B = [8, H * n - 8], C = [214, H * n - 8], D = [262, H * n - 40];  // apex, front-left, front-right and right-back corners: a pyramid seen from a corner
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28, alignItems: "start" }}>
+      <ResultsPanel groups={groups} initial="type" />
       <div role="img" aria-label={`Test pyramid: ${pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`}>
         <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>Test pyramid, by type</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
