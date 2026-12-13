@@ -28,9 +28,9 @@ const STATUS: Record<S, [string, string]> = { good: ["On track", "ok"], watch: [
 const grade = (p: number | null, good: number, ok: number): S | undefined => (p == null ? undefined : p >= good ? "good" : p >= ok ? "watch" : "act");
 
 /** One card: title and a status pill, a big number with one line of meaning, then a picture that fills what is left. */
-const Card = ({ title, status, big, bigColor, line, className, lit, children }: { title: string; status?: S; big: ReactNode; bigColor?: string; line: ReactNode; className: string; lit: boolean | null; children?: ReactNode }) => (
+const Card = ({ title, window, big, bigColor, line, className, lit, children }: { title: string; window: string; big: ReactNode; bigColor?: string; line: ReactNode; className: string; lit: boolean | null; children?: ReactNode }) => (
   <section className={`card excard ${className}`} aria-label={title} style={{ transition: "opacity .15s, box-shadow .15s", opacity: lit === false ? 0.45 : 1, boxShadow: lit ? `0 0 0 3px ${INDIGO}` : undefined }}>
-    <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}><b>{title}</b>{status && <span className={`pill ${STATUS[status][1]}`}>{STATUS[status][0]}</span>}</div>
+    <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}><b>{title}</b><span className="pill" title="Period of data shown">{window}</span></div>
     <div><div className="v" style={{ color: bigColor, lineHeight: 1.1 }}>{big}</div><div className="k" style={{ fontSize: 13, marginTop: 2 }}>{line}</div></div>
     {children}
   </section>
@@ -77,7 +77,7 @@ export default function ExecPulse() {
         <Tile on={tile === "prod"} onClick={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex4" title="CS Issues" lit={lit("CS Issues")} status={bugs.external ? "act" : bugs.open > 10 ? "watch" : "good"} big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
+        <Card className="ex4" title="CS Issues" lit={lit("CS Issues")} window="90d" big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, minHeight: 0 }}>
             <div className="fill" style={{ justifyContent: "space-evenly" }}>
               {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], ["Open issues", `${bugs.external} from customers`, String(cs.open), undefined],
@@ -106,7 +106,7 @@ export default function ExecPulse() {
             </div>
           </div>
         </Card>
-        <Card className="ex8" title="AI usage" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+        <Card className="ex8" title="AI usage" window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
             {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
@@ -118,21 +118,21 @@ export default function ExecPulse() {
               {ai.by_ticket.slice(0, 4).map((t) => <Mini key={t.ticket} label={t.ticket} text={tok(t.tokens)} value={t.tokens} max={maxTk} />)}</div>
           </div>
         </Card>
-        <Card className="ex4" title="Automation" lit={lit("Automation")} status={grade(au.pass_pct, 95, 85)} big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
+        <Card className="ex4" title="Automation" lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
           <div className="fill" role="img" aria-label={`Test pyramid: ${au.pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`} style={{ alignItems: "center", justifyContent: "stretch" }}>
             {au.pyramid.map((p) => (
               <div key={p.type} style={{ flex: 1, width: `${30 + (70 * p.count) / maxPy}%`, background: PYRAMID_COLOR[p.type], color: p.type === "smoke" || p.type === "ui" ? "#22206B" : "#fff", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 14, minHeight: 34 }}>
                 {p.type === "ui" || p.type === "api" ? p.type.toUpperCase() : p.type[0].toUpperCase() + p.type.slice(1)} · {p.count}</div>))}
           </div>
         </Card>
-        <Card className="ex4" title="CI runs" lit={lit("CI runs")} status={grade(ci.green_pct, 90, 75)} big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
+        <Card className="ex4" title="CI runs" lit={lit("CI runs")} window="30d" big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
           <div className="fill">
             <div role="img" aria-label="Latest CI runs, oldest first" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4 }}>
               {ci.latest.map((r, i) => <span key={i} title={r} style={{ aspectRatio: "1", borderRadius: 3, background: r === "success" ? GREEN : RED }} />)}</div>
             {ci.weakest && <div className="k" style={{ fontSize: 13 }}>Weakest: <b style={{ color: "var(--ink)" }}>{ci.weakest.repo} · {ci.weakest.name}</b>, green in {ci.weakest.green_pct}% of runs</div>}
           </div>
         </Card>
-        <Card className="ex4" title="Prod monitoring" lit={lit("Prod monitoring")} status={prod.uptime_pct != null && prod.uptime_pct < 99.5 ? "act" : bad ? "watch" : "good"} big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
+        <Card className="ex4" title="Prod monitoring" lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
           line={`${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} incidents, last 30 days`}>
           <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "space-evenly", gap: "8px 12px" }}>
             {prod.services.map((s) => (
