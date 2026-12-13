@@ -20,6 +20,7 @@ def teams_under(people: list[dict], director: str = "", em: str = "", team: str 
 
 def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None, commits: list[dict] | None = None, prod_summary: dict | None = None, deploys: list[dict] | None = None) -> dict:
     team_of = {p["username"]: p.get("team") for p in people}
+    name_of = {p["username"]: p.get("name") or p["username"] for p in people}
     mine = lambda t: teams is None or t in teams  # noqa: E731
     tickets = [t for t in tickets if mine(t.get("team"))]
     svc_team = {x["service"]: x.get("team") for x in services}
@@ -58,9 +59,11 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     rows = [r for r in usage if (r.get("at") or "")[:10] >= since and mine(team_of.get(r.get("character")))]
     team_tok: Counter = Counter()
     tick_tok: Counter = Counter()
+    person_tok: Counter = Counter()
     for r in rows:
         team_tok[team_of.get(r.get("character")) or "Other"] += _tokens(r)
         tick_tok[r.get("ticket") or "unknown"] += _tokens(r)
+        person_tok[name_of.get(r.get("character")) or r.get("character") or "unknown"] += _tokens(r)
     daily = Counter()
     for r in rows:
         daily[r["at"][:10]] += _tokens(r)
@@ -68,7 +71,8 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     title = {t["key"]: t["title"] for t in tickets}
     ai = {"tokens": sum(team_tok.values()), "sessions": len(rows), "commit_pct": rate(auto["commits"]["ai"], auto["commits"]["total"]),
           "by_day": by_day, "by_team": [{"team": k, "tokens": v} for k, v in team_tok.most_common()],
-          "by_ticket": [{"ticket": k, "title": title.get(k, ""), "tokens": v} for k, v in tick_tok.most_common(5)]}
+          "by_ticket": [{"ticket": k, "title": title.get(k, ""), "tokens": v} for k, v in tick_tok.most_common(5)],
+          "by_person": [{"person": k, "tokens": v} for k, v in person_tok.most_common()]}
 
     # automation: the latest run, broken up by type (the pyramid), category, initiative and team; pass % is the run's
     last = auto["last"]
