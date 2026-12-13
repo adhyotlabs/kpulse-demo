@@ -93,7 +93,7 @@ export default function ExecAutomation({ pyramid, groups, monthly }: { pyramid: 
   const A = [128, 6], B = [8, H * n - 8], C = [214, H * n - 8], D = [262, H * n - 40];  // apex, front-left, front-right and right-back corners: a pyramid seen from a corner
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28, alignItems: "start" }}>
-      <ResultsPanel groups={groups} initial="type" monthly={monthly} />
+      <ResultsPanel groups={groups} initial={monthly ? "month" : "type"} monthly={monthly} />
       <div role="img" aria-label={`Test pyramid: ${pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`}>
         <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>Test pyramid, by type</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>

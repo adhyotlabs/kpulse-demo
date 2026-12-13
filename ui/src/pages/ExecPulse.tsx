@@ -5,6 +5,7 @@ import { OrgFilters, useOrgFilter, type Org } from "../OrgFilters";
 import { useApi } from "../useApi";
 import ExecModal from "../ExecModal";
 import { Ic } from "../GroupIcons";
+import { Glyph } from "../Glyphs";
 import ExecAutomation, { type AutoGroups, type Monthly } from "../ExecAutomation";
 
 export type Data = {
@@ -30,9 +31,9 @@ type S = "good" | "watch" | "act";
 const grade = (p: number | null, good: number, ok: number): S | undefined => (p == null ? undefined : p >= good ? "good" : p >= ok ? "watch" : "act");
 
 /** One card: title and a status pill, a big number with one line of meaning, then a picture that fills what is left. */
-const Card = ({ title, window, big, bigColor, line, className, lit, onOpen, children }: { title: string; window: string; onOpen: () => void; big: ReactNode; bigColor?: string; line: ReactNode; className: string; lit: boolean | null; children?: ReactNode }) => (
+const Card = ({ title, heading, icon, window, big, bigColor, line, className, lit, onOpen, children }: { title: string; heading?: string; icon: string; window: string; onOpen: () => void; big: ReactNode; bigColor?: string; line: ReactNode; className: string; lit: boolean | null; children?: ReactNode }) => (
   <section className={`card excard ${className}`} aria-label={title} style={{ transition: "opacity .15s, box-shadow .15s", opacity: lit === false ? 0.45 : 1, boxShadow: lit ? `0 0 0 3px ${INDIGO}` : undefined }}>
-    <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}><b>{title}</b><span className="pill" title="Period of data shown" style={{ background: "#eceafb", color: "#4338ca" }}>{window}</span></div>
+    <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}><b style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Glyph k={icon} size={17} />{heading ?? title}</b><span className="pill" title="Period of data shown" style={{ background: "#eceafb", color: "#4338ca" }}>{window}</span></div>
     <div><button className="v bignum" title="Click for the numbers behind this" onClick={onOpen} style={{ color: bigColor, lineHeight: 1.1 }}>{big}</button><div className="k" style={{ fontSize: 13, marginTop: 2 }}>{line}</div></div>
     {children}
   </section>
@@ -84,7 +85,7 @@ export default function ExecPulse() {
         <Tile on={tile === "prod"} onClick={() => mark("prod")} onOpen={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex4 exr1" title="CS Issues" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${k.open} open`} line={ext ? "customer-reported bugs, incidents and escalations" : "bugs found by our own teams, and incidents"}>
+        <Card className="ex4 exr1" title="CS Issues" heading={ext ? "CS Issues" : "Internal Issues"} icon="bug" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${k.open} open`} line={ext ? "customer-reported bugs, incidents and escalations" : "bugs found by our own teams, and incidents"}>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, minHeight: 0 }}>
             <div className="fill" style={{ justifyContent: "space-evenly" }}>
               {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], [ext ? "Open customer bugs" : "Open internal bugs", ext ? "reported by customers" : "found internally", String(k.open), undefined],
@@ -114,7 +115,7 @@ export default function ExecPulse() {
             </div>
           </div>
         </Card>
-        <Card className="ex4 exr1" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${ci.runs} runs`} line={ci.runs ? `${ci.deploys} staging deploys, ${pct(ci.deploy_green_pct)} green, last 30 days` : "last 30 days"}>
+        <Card className="ex4 exr1" title="CI runs" icon="ci" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${ci.runs} runs`} line={ci.runs ? `${ci.deploys} staging deploys, ${pct(ci.deploy_green_pct)} green, last 30 days` : "last 30 days"}>
           {!ci.runs ? <div className="k" style={{ padding: "24px 0" }}>No CI jobs belong to the teams selected.</div> : (
           <div className="fill" style={{ justifyContent: "flex-start", gap: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
@@ -139,7 +140,7 @@ export default function ExecPulse() {
           </div>
           )}
 </Card>
-        <Card className="ex4 exr1" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={prod.services.length ? `${prod.services.length - bad} of ${prod.services.length} healthy` : "No services"}
+        <Card className="ex4 exr1" title="Prod monitoring" icon="monitor" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={prod.services.length ? `${prod.services.length - bad} of ${prod.services.length} healthy` : "No services"}
           line={prod.services.length ? `${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} ${prod.incidents === 1 ? "incident" : "incidents"}, last 30 days` : "none owned by the teams selected"}>
           {prod.summary && (() => {
             const m = prod.summary, w = m.alerts_weekly, last = w[w.length - 1] ?? 0, before = w[w.length - 2], maxW = Math.max(1, ...w);
@@ -156,7 +157,7 @@ export default function ExecPulse() {
                 {box("Issues", m.issues, "found by the runs, 30 days")}
                 {box("Alerts", last, <>to on-call, last week{delta != null && <b style={{ color: delta > 0 ? RED : GREEN }}> {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}%</b>}</>,
                   <div role="img" aria-label={`Alerts per week, oldest first: ${w.join(", ")}`} style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 16, marginTop: 3 }}>
-                    {w.map((n, i) => <span key={i} title={`${n} alerts`} style={{ flex: 1, height: `${(100 * n) / maxW}%`, background: i === w.length - 1 ? INDIGO : "#C7C2F5", borderRadius: 2 }} />)}</div>)}
+                    {w.map((n, i) => <span key={i} title={`${n} alerts`} style={{ flex: 1, height: `${(100 * n) / maxW}%`, background: i === w.length - 1 ? AMBER : "#F0DC8C", borderRadius: 2 }} />)}</div>)}
               </div>);
           })()}
           <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "space-evenly", gap: "8px 12px" }}>
@@ -167,10 +168,10 @@ export default function ExecPulse() {
               </div>))}
           </div>
         </Card>
-        <Card className="ex8 exr1" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests in the latest nightly run, split by type, category, initiative and team`}>
+        <Card className="ex8 exr1" title="Automation" icon="automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests in the latest nightly run, split by type, category, initiative and team`}>
           <ExecAutomation pyramid={au.pyramid} groups={au.groups} monthly={au.monthly} />
         </Card>
-        <Card className="ex4 exr1" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+        <Card className="ex4 exr1" title="AI usage" icon="ai" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
             {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
