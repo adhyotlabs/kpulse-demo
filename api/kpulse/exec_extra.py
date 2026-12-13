@@ -18,23 +18,10 @@ def teams_under(people: list[dict], director: str = "", em: str = "", team: str 
             for t in e["teams"] if not team or t == team}
 
 
-def okr_risks(inits: list[dict], quarters: list[dict], today: date) -> list[dict]:
-    """This quarter's objectives that are off track or at risk, worst first."""
-    q = views.current_quarter(quarters, today)
-    rows = [i for i in inits if q and i["quarter"] == q["key"] and i.get("status") in ("off_track", "at_risk")]
-    return [{"short": i.get("short") or i["text"], "status": i["status"]} for i in sorted(rows, key=lambda i: i["status"] != "off_track")]
-
-
-def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], base: dict, open_statuses, today: date,
-               teams: set[str] | None = None, risks: list[dict] = ()) -> dict:
-    okr_counts = base.get("okr_counts", {})
-    release_of = min((t["release"] for t in tickets if t.get("release") and t["status"] in open_statuses), default=None, key=lambda v: [int(x) for x in v.split(".")])
+def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None) -> dict:
     team_of = {p["username"]: p.get("team") for p in people}
     mine = lambda t: teams is None or t in teams  # noqa: E731
     tickets = [t for t in tickets if mine(t.get("team"))]
-    rel = [t for t in tickets if release_of and t.get("release") == release_of]
-    release = {"release": release_of, "total": len(rel), "done": sum(t["status"] == "done" for t in rel), "open": sum(t["status"] in open_statuses for t in rel),
-               "blocked": sum(t["status"] == "blocked" for t in rel)}
     since = (today - timedelta(days=30)).isoformat()
 
     # bugs: external = a customer reported it (label customer:<name>); escape rate = share of the last 90 days' bugs that were external
@@ -45,9 +32,16 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
         if t["status"] in open_statuses:
             by_team[t["team"]]["external" if ext(t) else "internal"] += 1
     recent = [t for t in bugs if (t.get("created") or "")[:10] >= (today - timedelta(days=90)).isoformat()]
+    # customers with two or more customer-reported bugs in the last 90 days, and created vs resolved for the last three closed months
+    per_customer = Counter(x.split(":", 1)[1] for t in recent if ext(t) for x in t["labels"] if x.startswith("customer:"))
+    this_month = today.replace(day=1)
+    months = [(this_month - timedelta(days=1 + 31 * i)).strftime("%Y-%m") for i in range(2, -1, -1)]  # ponytail: 31-day steps are safe from the 1st of a month; a calendar library if exactness matters
+    trend = [{"month": m, "created": sum((t.get("created") or "")[:7] == m for t in bugs), "resolved": sum(t["status"] == "done" and (t.get("updated") or "")[:7] == m for t in bugs)} for m in months]
     open_ext = sum(c["external"] for c in by_team.values())
     bugs_out = {"open": sum(sum(c.values()) for c in by_team.values()), "external": open_ext, "escape_pct": rate(sum(ext(t) for t in recent), len(recent)),
                 "by_team": sorted(({"team": k, "internal": v["internal"], "external": v["external"]} for k, v in by_team.items()), key=lambda r: -(r["internal"] + r["external"]))}
+    cs = {"incidents": sum(x.get("incidents_30d", 0) for x in services), "open": bugs_out["open"], "escape_pct": bugs_out["escape_pct"],
+          "escalated": sorted(c for c, n in per_customer.items() if n >= 2), "trend": trend}
 
     # AI usage: tokens by team (the person who ran the session) and by ticket, last 30 days
     rows = [r for r in usage if (r.get("at") or "")[:10] >= since and mine(team_of.get(r.get("character")))]
@@ -56,9 +50,13 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     for r in rows:
         team_tok[team_of.get(r.get("character")) or "Other"] += _tokens(r)
         tick_tok[r.get("ticket") or "unknown"] += _tokens(r)
+    daily = Counter()
+    for r in rows:
+        daily[r["at"][:10]] += _tokens(r)
+    by_day = [{"day": (today - timedelta(days=i)).isoformat(), "tokens": daily[(today - timedelta(days=i)).isoformat()]} for i in range(13, -1, -1)]
     title = {t["key"]: t["title"] for t in tickets}
     ai = {"tokens": sum(team_tok.values()), "sessions": len(rows), "commit_pct": rate(auto["commits"]["ai"], auto["commits"]["total"]),
-          "by_team": [{"team": k, "tokens": v} for k, v in team_tok.most_common()],
+          "by_day": by_day, "by_team": [{"team": k, "tokens": v} for k, v in team_tok.most_common()],
           "by_ticket": [{"ticket": k, "title": title.get(k, ""), "tokens": v} for k, v in tick_tok.most_common(5)]}
 
     # automation: the pyramid is the catalogue by test type; pass % is the latest run's
@@ -80,39 +78,31 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     prod = {"uptime_pct": round(sum(up) / len(up), 2) if up else None, "incidents": sum(s.get("incidents_30d", 0) for s in services),
             "services": sorted(({k: s.get(k) for k in ("service", "status", "uptime_30d", "p95_ms", "incidents_30d")} for s in services), key=lambda s: (s["status"] == "up", s["service"]))}
 
-    # health score: the plain average of four percentages an executive already recognises
-    okr_total = sum(okr_counts.values())
-    parts = [("Test pass", automation["pass_pct"]), ("CI green", ci["green_pct"]), ("Prod uptime", prod["uptime_pct"]),
-             ("OKRs on track", rate(okr_counts.get("done", 0) + okr_counts.get("on_track", 0), okr_total))]
+    # health score: the plain average of three percentages an executive already recognises
+    parts = [("Test pass", automation["pass_pct"]), ("CI green", ci["green_pct"]), ("Prod uptime", prod["uptime_pct"])]
     known = [v for _, v in parts if v is not None]
     health = {"score": round(sum(known) / len(known)) if known else None, "parts": [{"label": k, "pct": v} for k, v in parts]}
-    out = {"health": health, "bugs": bugs_out, "ai": ai, "automation": automation, "ci": ci, "prod": prod, "release": release, "okr_risks": list(risks)[:3]}
-    return {**out, "attention": attention(out, okr_counts, base.get("mrr") or {})}
+    out = {"health": health, "bugs": bugs_out, "cs": cs, "ai": ai, "automation": automation, "ci": ci, "prod": prod}
+    return {**out, "attention": attention(out)}
 
 
-def attention(x: dict, okr_counts: dict, mrr: dict) -> list[dict]:
+def attention(x: dict) -> list[dict]:
     """What a VP should look at first: at most four plain sentences, red before amber."""
-    k = lambda n: f"${n / 1000:.1f}k"  # noqa: E731
     items = []
+    if x["cs"]["escalated"]:
+        items.append(("red", "Customers", "2 or more escalations from " + ", ".join(x["cs"]["escalated"]), "/dashboards"))
     if x["bugs"]["external"]:
         teams = ", ".join(t["team"] for t in x["bugs"]["by_team"] if t["external"])
         items.append(("red", "Quality", f"{x['bugs']['external']} customer-reported bug{'s' if x['bugs']['external'] > 1 else ''} still open ({teams})", "/dashboards"))
-    off, total = okr_counts.get("off_track", 0), sum(okr_counts.values())
-    if off:
-        items.append(("red" if off >= 3 else "amber", "Plan", f"{off} of {total} OKRs are off track: " + "; ".join(r["short"] for r in x["okr_risks"] if r["status"] == "off_track")[:90], "/initiatives"))
     bad = [s for s in x["prod"]["services"] if s["status"] != "up"]
     if bad:
         items.append(("amber", "Prod", f"{bad[0]['service']} is {bad[0]['status']}: {bad[0]['uptime_30d']}% uptime, {bad[0]['incidents_30d']} incidents in 30 days", ""))
     w = x["ci"]["weakest"]
     if w and w["green_pct"] is not None and w["green_pct"] < 60:
         items.append(("amber", "CI", f"{w['repo']} {w['name']} is green in only {w['green_pct']}% of runs", "/automation"))
-    if x["release"]["blocked"]:
-        items.append(("amber", "Release", f"{x['release']['blocked']} tickets are blocked on {x['release']['release']}", "/initiatives"))
     pp = x["automation"]["pass_pct"]
     if pp is not None and pp < 90:
         items.append(("amber", "Quality", f"Test pass rate is {pp}%, under the 90% line", "/automation"))
-    if mrr.get("goal") and mrr.get("value") and mrr["goal"] > mrr["value"]:
-        items.append(("amber", "Revenue", f"MRR is {k(mrr['goal'] - mrr['value'])} short of the {k(mrr['goal'])} goal", "/dashboards"))
     return [{"level": l, "area": a, "text": t, "href": h} for l, a, t, h in sorted(items, key=lambda i: i[0] != "red")[:4]]
 
 

@@ -1,20 +1,17 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Loading, Page } from "../Shell";
-import { month, statusClass, statusLabel, teamName, usd } from "../format";
+import { month, teamName } from "../format";
 import { OrgFilters, useOrgFilter, type Org } from "../OrgFilters";
 import { useApi } from "../useApi";
 
 type Data = {
-  as_of: string | null; mrr: { value: number | null; goal: number | null; series: { month: string; value: number }[] };
-  burn: number | null; costs: number | null; cash: number | null; runway_months: number | null;
-  headcount: { total: number }; customers: number; okr_counts: Record<string, number>;
-  release: { release: string | null; total: number; done: number; open: number; blocked: number };
-  okr_risks: { short: string; status: string }[];
+  as_of: string | null;
+  cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; trend: { month: string; created: number; resolved: number }[] };
   attention: { level: "red" | "amber"; area: string; text: string; href: string }[];
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
-  ai: { tokens: number; sessions: number; commit_pct: number | null; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
+  ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
   automation: { tests: number; pass_pct: number | null; last_run: string | null; pyramid: { type: string; count: number }[] };
   ci: { runs: number; green_pct: number | null; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
   prod: { uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
@@ -22,7 +19,6 @@ type Data = {
 };
 
 const GREEN = "#2E7D5B", RED = "#B42318", AMBER = "#D9A400", INDIGO = "#4F46E5";
-const ORDER: [string, string][] = [["done", "#3B3FB6"], ["on_track", "#2E7D5B"], ["at_risk", "#F2B233"], ["off_track", "#A83232"]];
 const PYRAMID_COLOR: Record<string, string> = { smoke: "#C7C2F5", ui: "#9C95EC", api: "#6E66DE", unit: INDIGO };
 const pct = (n: number | null | undefined) => (n == null ? "–" : `${n}%`);
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
@@ -31,24 +27,6 @@ type S = "good" | "watch" | "act";
 const STATUS: Record<S, [string, string]> = { good: ["On track", "ok"], watch: ["Watch", "risk"], act: ["Act", "off"] };
 const grade = (p: number | null, good: number, ok: number): S | undefined => (p == null ? undefined : p >= good ? "good" : p >= ok ? "watch" : "act");
 
-function Spark({ series, goal }: { series: { month: string; value: number }[]; goal: number | null }) {
-  if (series.length < 2) return null;
-  const vals = series.map((s) => s.value);
-  const lo = Math.min(...vals) * 0.97, hi = Math.max(goal ?? 0, ...vals) * 1.02;
-  const y = (v: number) => 90 - ((v - lo) / (hi - lo)) * 80;
-  const x = (i: number) => (i / (series.length - 1)) * 300;
-  return (
-    <svg width="100%" viewBox="-8 -8 316 120" role="img" aria-label={`MRR by month: ${series.map((s) => `${month(s.month)} ${usd(s.value)}`).join(", ")}`}>
-      {goal && <><line x1="0" y1={y(goal)} x2="300" y2={y(goal)} stroke="#A83232" strokeWidth="1.5" strokeDasharray="5 4" />
-        <text x="300" y={y(goal) - 6} textAnchor="end" fontSize="12" fill="#8F2A2A">goal {usd(goal)}</text></>}
-      <polyline points={series.map((s, i) => `${x(i)},${y(s.value)}`).join(" ")} fill="none" stroke="#3B3FB6" strokeWidth="2.5" strokeLinejoin="round" />
-      <circle cx="300" cy={y(vals[vals.length - 1])} r="4" fill="#3B3FB6" />
-      <text x="0" y="110" fontSize="12" fill="#756C64">{month(series[0].month).slice(0, 3)}</text>
-      <text x="300" y="110" textAnchor="end" fontSize="12" fill="#756C64">{month(series[series.length - 1].month).slice(0, 3)}</text>
-    </svg>
-  );
-}
-
 /** One card: title and a status pill, a big number with one line of meaning, then a picture that fills what is left. */
 const Card = ({ title, status, big, bigColor, line, className, children }: { title: string; status?: S; big: ReactNode; bigColor?: string; line: ReactNode; className: string; children?: ReactNode }) => (
   <section className={`card excard ${className}`} aria-label={title}>
@@ -56,10 +34,6 @@ const Card = ({ title, status, big, bigColor, line, className, children }: { tit
     <div><div className="v" style={{ color: bigColor, lineHeight: 1.1 }}>{big}</div><div className="k" style={{ fontSize: 13, marginTop: 2 }}>{line}</div></div>
     {children}
   </section>
-);
-
-const Meter = ({ value, of, color = INDIGO, rest = "#EDE8E0" }: { value: number; of: number; color?: string; rest?: string }) => (
-  <span className="wbar" style={{ height: 12, flex: "none", display: "block", background: rest }}><span className="wfill" style={{ width: `${Math.min(100, (100 * value) / Math.max(1, of))}%`, background: color }} /></span>
 );
 
 /** A label, a number and a bar underneath: reads at a glance in a narrow column. */
@@ -79,12 +53,10 @@ export default function ExecPulse() {
   const f = useOrgFilter();
   const { data, error } = useApi<Data>(`/api/exec?${f.query}`);
   if (!data) return <Page title="Executive Pulse" wide><Loading error={error} /></Page>;
-  const { bugs, ai, automation: au, ci, prod, health, release, attention } = data;
-  const okr = data.okr_counts, okrTotal = Object.values(okr).reduce((a, b) => a + b, 0), okrGood = (okr.done ?? 0) + (okr.on_track ?? 0);
-  const gap = data.mrr.goal && data.mrr.value ? data.mrr.goal - data.mrr.value : null;
+  const { bugs, cs, ai, automation: au, ci, prod, health, attention } = data;
   const bad = prod.services.filter((s) => s.status !== "up").length;
-  const maxBug = Math.max(1, ...bugs.by_team.map((t) => t.internal + t.external)), maxPy = Math.max(1, ...au.pyramid.map((p) => p.count));
-  const maxAi = Math.max(1, ...ai.by_team.map((t) => t.tokens)), maxTk = Math.max(1, ...ai.by_ticket.map((t) => t.tokens));
+  const maxTrend = Math.max(1, ...cs.trend.flatMap((t) => [t.created, t.resolved])), maxPy = Math.max(1, ...au.pyramid.map((p) => p.count));
+  const maxDay = Math.max(1, ...ai.by_day.map((d) => d.tokens)), maxAi = Math.max(1, ...ai.by_team.map((t) => t.tokens)), maxTk = Math.max(1, ...ai.by_ticket.map((t) => t.tokens));
   return (
     <Page title="Executive Pulse" wide intro={`Finance as of the end of ${month(data.as_of)} · demo snapshot.`}>
       <OrgFilters org={data.org} f={f} note="Narrows tests, bugs, AI usage and commits; finance, CI and prod stay company-wide" />
@@ -93,7 +65,7 @@ export default function ExecPulse() {
         {attention.length === 0 ? <p className="k" style={{ margin: "8px 0 0" }}>Nothing needs your attention right now.</p> : (
           <div className="exattn" style={{ marginTop: 8 }}>
             {attention.map((a, i) => {
-              const inner = <><span className="k" style={{ width: 62, flex: "none", fontWeight: 700, textTransform: "uppercase", fontSize: 11, letterSpacing: ".04em" }}>{a.area}</span><span>{a.text}</span></>;
+              const inner = <><span className="k" style={{ width: 80, flex: "none", fontWeight: 700, textTransform: "uppercase", fontSize: 11, letterSpacing: ".04em" }}>{a.area}</span><span>{a.text}</span></>;
               const style = { borderLeftColor: a.level === "red" ? RED : AMBER };
               return a.href ? <Link key={i} to={a.href} style={style}>{inner}</Link> : <div key={i} style={style}>{inner}</div>;
             })}
@@ -107,10 +79,42 @@ export default function ExecPulse() {
         <Tile label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex4" title="Bugs" status={bugs.external ? "act" : bugs.open > 10 ? "watch" : "good"} big={`${bugs.external} external`} bigColor={bugs.external ? RED : undefined}
-          line={`${bugs.open} open · ${pct(bugs.escape_pct)} of recent bugs escaped`}>
-          <div className="fill">{bugs.by_team.slice(0, 4).map((t) => <Mini key={t.team} label={teamName(t.team)} text={String(t.internal + t.external)} value={t.internal + t.external} max={maxBug} segs={[[t.internal, INDIGO], [t.external, RED]]} />)}</div>
-          <div className="wlegend"><span><i style={{ background: INDIGO }} />Internal</span><span><i style={{ background: RED }} />External</span></div>
+        <Card className="ex6" title="CS Issues" status={bugs.external ? "act" : bugs.open > 10 ? "watch" : "good"} big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
+            {([["Incidents", String(cs.incidents), "last 30 days", cs.incidents > 3 ? AMBER : undefined], ["Open issues", String(cs.open), `${bugs.external} from customers`, undefined],
+               ["Defect escape rate", pct(cs.escape_pct), "last 90 days", tone(cs.escape_pct == null ? null : 100 - cs.escape_pct, 90, 75)],
+               ["Customers, 2+ escalations", String(cs.escalated.length), cs.escalated.join(", ") || "none", cs.escalated.length ? RED : undefined]] as [string, string, string, string | undefined][]).map(([l, v, sub, c]) => (
+              <div key={l} style={{ background: "var(--line-2)", borderRadius: 8, padding: "8px 10px", minWidth: 0 }}>
+                <div className="k" style={{ fontSize: 12 }}>{l}</div><div className="v" style={{ fontSize: 24, color: c }}>{v}</div>
+                <div className="k" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={sub}>{sub}</div>
+              </div>))}
+          </div>
+          <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Created vs resolved, last 3 months</div>
+          <div className="fill" role="img" aria-label={`Created vs resolved: ${cs.trend.map((t) => `${t.month} ${t.created} created, ${t.resolved} resolved`).join("; ")}`}
+            style={{ flexDirection: "row", alignItems: "stretch", justifyContent: "space-around", gap: 24, minHeight: 130 }}>
+            {cs.trend.map((t) => (
+              <div key={t.month} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                <div style={{ flex: 1, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 8 }}>
+                  {([[t.created, INDIGO], [t.resolved, GREEN]] as [number, string][]).map(([n, c], i) => (
+                    <div key={i} style={{ width: 34, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center" }}>
+                      <b style={{ fontSize: 13 }}>{n}</b><span style={{ width: "100%", height: `${(80 * n) / maxTrend}%`, minHeight: 2, background: c, borderRadius: "3px 3px 0 0" }} /></div>))}
+                </div>
+                <div className="k" style={{ textAlign: "center", fontSize: 12, marginTop: 4 }}>{month(t.month)}</div>
+              </div>))}
+          </div>
+          <div className="wlegend"><span><i style={{ background: INDIGO }} />Created</span><span><i style={{ background: GREEN }} />Resolved</span></div>
+        </Card>
+        <Card className="ex6" title="AI usage" big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+          <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
+          <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
+            {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By team</div>
+              {ai.by_team.slice(0, 4).map((t) => <Mini key={t.team} label={teamName(t.team)} text={tok(t.tokens)} value={t.tokens} max={maxAi} />)}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By ticket</div>
+              {ai.by_ticket.slice(0, 4).map((t) => <Mini key={t.ticket} label={t.ticket} text={tok(t.tokens)} value={t.tokens} max={maxTk} />)}</div>
+          </div>
         </Card>
         <Card className="ex4" title="Automation" status={grade(au.pass_pct, 95, 85)} big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
           <div className="fill" role="img" aria-label={`Test pyramid: ${au.pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`} style={{ alignItems: "center", justifyContent: "stretch" }}>
@@ -126,14 +130,6 @@ export default function ExecPulse() {
             {ci.weakest && <div className="k" style={{ fontSize: 13 }}>Weakest: <b style={{ color: "var(--ink)" }}>{ci.weakest.repo} · {ci.weakest.name}</b>, green in {ci.weakest.green_pct}% of runs</div>}
           </div>
         </Card>
-        <Card className="ex4" title="AI usage" big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
-          <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, justifyContent: "stretch", alignContent: "space-evenly" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By team</div>
-              {ai.by_team.slice(0, 4).map((t) => <Mini key={t.team} label={teamName(t.team)} text={tok(t.tokens)} value={t.tokens} max={maxAi} />)}</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By ticket</div>
-              {ai.by_ticket.slice(0, 4).map((t) => <Mini key={t.ticket} label={t.ticket} text={tok(t.tokens)} value={t.tokens} max={maxTk} />)}</div>
-          </div>
-        </Card>
         <Card className="ex4" title="Prod monitoring" status={prod.uptime_pct != null && prod.uptime_pct < 99.5 ? "act" : bad ? "watch" : "good"} big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
           line={`${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} incidents, last 30 days`}>
           <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "space-evenly", gap: "8px 12px" }}>
@@ -144,32 +140,6 @@ export default function ExecPulse() {
               </div>))}
           </div>
         </Card>
-        <Card className="ex4" title="MRR" status={gap == null || gap <= 0 ? "good" : data.mrr.value! / data.mrr.goal! >= 0.8 ? "watch" : "act"} big={usd(data.mrr.value)}
-          line={gap != null && gap > 0 ? `${usd(gap)} short of the ${usd(data.mrr.goal)} goal · ${data.customers} customers` : `${data.customers} customers`}>
-          <div className="fill">
-            {data.mrr.goal && data.mrr.value ? <Meter value={data.mrr.value} of={data.mrr.goal} color="#3B3FB6" /> : null}
-            <Spark series={data.mrr.series} goal={data.mrr.goal} />
-          </div>
-        </Card>
-          <Card className="ex4" title="Cash and runway" status={grade(data.runway_months, 18, 12)} big={data.runway_months != null ? `${data.runway_months} months` : "–"} bigColor={tone(data.runway_months, 18, 12)}
-            line={`${usd(data.cash)} cash · net burn ${usd(data.burn)} a month`}>
-            <div className="fill"><Mini label="Revenue" text={usd(data.mrr.value)} value={data.mrr.value ?? 0} max={data.costs ?? 1} segs={[[1, GREEN]]} /><Mini label="Costs" text={usd(data.costs)} value={data.costs ?? 0} max={data.costs ?? 1} segs={[[1, RED]]} /></div>
-          </Card>
-          <Card className="ex4" title="OKR health" status={(okr.off_track ?? 0) >= 3 ? "act" : (okr.off_track || okr.at_risk) ? "watch" : "good"} big={`${okrGood} of ${okrTotal} on track`} line="this quarter's objectives">
-            <div className="fill">
-              <div role="img" aria-label={ORDER.map(([s]) => `${okr[s] ?? 0} ${statusLabel(s)}`).join(", ")} style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", gap: 2 }}>
-                {ORDER.filter(([s]) => okr[s]).map(([s, c]) => <span key={s} style={{ flex: okr[s], background: c }} />)}</div>
-              {data.okr_risks.slice(0, 2).map((r) => <div key={r.short} className="row" style={{ flexWrap: "nowrap", fontSize: 13 }}><span className={`pill ${statusClass(r.status)}`} style={{ flex: "none" }}>{statusLabel(r.status)}</span><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.short}</span></div>)}
-            </div>
-          </Card>
-          <Card className="ex4" title="Next release" status={release.blocked ? "watch" : "good"} big={release.release ?? "–"} line={`${release.done} of ${release.total} tickets done · ${release.blocked} blocked`}>
-            <div className="fill"><Meter value={release.done} of={release.total} color={GREEN} />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, textAlign: "center" }}>
-                {([["Done", release.done, GREEN], ["Open", release.open - release.blocked, undefined], ["Blocked", release.blocked, release.blocked ? RED : undefined]] as [string, number, string | undefined][]).map(([l, n, c]) =>
-                  <div key={l}><div className="v" style={{ fontSize: 22, color: c }}>{n}</div><div className="k" style={{ fontSize: 12 }}>{l}</div></div>)}
-              </div>
-            </div>
-          </Card>
       </div>
     </Page>
   );

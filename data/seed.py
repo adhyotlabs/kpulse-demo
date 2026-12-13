@@ -107,10 +107,10 @@ for i in range(18):
         "tokens": {"input_tokens": R.randint(40_000, 400_000), "output_tokens": R.randint(8_000, 90_000), "cache_creation_input_tokens": R.randint(0, 200_000)}, "session_pct": R.randint(5, 45), "week_pct": R.randint(10, 60)})
 
 # ---- external bugs: a few open and recent bugs came from customers -----------------------------------------------------------------
-customers = [c["name"].lower().replace(" ", "-") for c in rows("customers", "customer")][:12]
+customers = ["deccan-agro", "borealis-energy", "driftwood-retail"]  # three customers, so some have two or more escalations
 bugs = sorted((t for t in tickets if t["type"] == "Bug" and t["created"][:10] >= "2026-09-08"), key=lambda t: t["key"])
-for t in bugs[::5]:
-    t["labels"] = sorted({*t["labels"], f"customer:{R.choice(customers)}"})
+for i, t in enumerate(bugs[::5]):
+    t["labels"] = sorted({*t["labels"], f"customer:{customers[i % 3]}"})
     con.execute("update records set data=? where source='plane' and kind='ticket' and key=?", (json.dumps(t), t["key"]))
 
 # ---- prod monitoring --------------------------------------------------------------------------------------------------------------
