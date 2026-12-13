@@ -181,6 +181,26 @@ for who, text, by, done, d in [
     at = datetime(2026, 12, 7 - d, 10, 0).strftime("%Y-%m-%d %H:%M:%S.000000")
     con.execute("insert into action_items(person, text, created_by, done, created_at, done_at) values (?,?,?,?,?,?)", (who, text, by, done, at, at if done else None))
 
+# Kunal's board (the demo user): sprint 16 tickets in the 1.4.1 initiatives, PRs with CI results
+con.execute("delete from records where source='plane' and key between 'CORE-201' and 'CORE-209' and length(key)=8")
+con.execute("delete from records where source='gitea' and kind='pr' and json_extract(data,'$.author')='kunal-deshpande'")
+con.execute("update records set data=json_set(data,'$.sprint','S16','$.epic','core-import','$.release','1.4.1') where source='plane' and key='CORE-130'")
+KT = [("CORE-201", "Kestrel: duplicate assets after CSV import", "Bug", "in_progress", "core-assets", "urgent", 5, "2026-12-06T16:20:00"),
+      ("CORE-202", "CSV import: batch the asset inserts", "Task", "in_review", "core-import", "high", 3, "2026-12-07T09:40:00"),
+      ("CORE-203", "Assets table: add a 'last seen' column", "Task", "in_progress", "core-assets", "medium", 2, "2026-12-05T14:05:00"),
+      ("CORE-204", "API rate limits: per-key limit config", "Task", "todo", "core-ratelimits", "medium", 5, "2026-12-03T11:00:00"),
+      ("CORE-205", "Import: validate headers before parsing", "Task", "in_qa", "core-import", "medium", 2, "2026-12-07T08:15:00"),
+      ("CORE-206", "Tests: import: duplicate rows are merged", "Task", "done", "core-import", "medium", 1, "2026-12-04T17:30:00"),
+      ("CORE-207", "Docs: describe the CSV format", "Task", "done", "core-import", "low", 1, "2026-12-02T10:10:00")]
+for key, title, typ, status, epic, prio, est, upd in KT:
+    put("plane", "ticket", key, {"key": key, "team": "CORE", "title": title, "status": status, "assignee": "kunal-deshpande", "sprint": "S16", "epic": epic, "release": "1.4.1", "priority": prio,
+        "updated": upd, "labels": ["bug"] if typ == "Bug" else ["chore"], "type": typ, "in_plane": None, "created": "2026-11-30T09:00:00", "estimate": est, "demo_seed": 1})
+KP = [(111, "CORE-206", "Tests: import: duplicate rows are merged", "merged", "success", "2026-12-04T17:40:00Z"), (112, "CORE-202", "CSV import: batch the asset inserts", "open", "success", "2026-12-07T09:45:00Z"),
+      (113, "CORE-201", "Kestrel: duplicate assets after CSV import", "open", "failure", "2026-12-06T16:30:00Z"), (114, "CORE-205", "Import: validate headers before parsing", "open", "pending", "2026-12-07T08:20:00Z"),
+      (115, "CORE-207", "Docs: describe the CSV format", "merged", "success", "2026-12-02T10:20:00Z")]
+for n, tk, title, state, ci, upd in KP:
+    put("gitea", "pr", f"service-vm-api#{n}", {"repo": "service-vm-api", "number": n, "title": f"{tk}: {title}", "state": state, "author": "kunal-deshpande", "reviewers": ["anand-rao", "uday-bhosale"][: 1 + n % 2], "ticket": tk, "ci": ci, "updated": upd})
+
 # Mattermost: chat is "connected" and every engineer has a week of messages; Blocked by: the blocked tickets say what blocks them
 RC = random.Random(13)
 CHANNELS = ["team-core", "engineering", "standup", "releases", "incidents"]
