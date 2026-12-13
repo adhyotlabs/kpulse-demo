@@ -128,7 +128,7 @@ export default function WorkModal({ item, onClose, onOpen, embed = false, page }
                       <span className="bar" style={{ width: 60, flex: "none" }}><span style={{ width: `${Math.round((i.progress ?? 0) * 100)}%` }} /></span>
                     </div>))}
                 </div>
-              </section>) : <AutomationWidget />}
+              </section>) : <AutomationWidget initiative={w.kind === "initiative" ? w.key : undefined} />}
           </div>
         </div>}
         {embed && !collapsed && panel && <TicketPanel inline title={panel.title} tickets={panel.tickets} plane={w.plane} onClose={() => picker.set(null)} />}

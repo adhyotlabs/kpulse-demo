@@ -148,6 +148,11 @@ def people(session: Session = Depends(get_session)):
     return records(session, "people", "person")
 
 
+@router.get("/automation/initiative/{key}")
+def initiative_automation(key: str, session: Session = Depends(get_session)):
+    return person_automation("", records(session, "qa", "test"), records(session, "qa", "run"), initiative=key)
+
+
 @router.get("/exec")
 def exec_pulse(director: str = "", em: str = "", team: str = "", session: Session = Depends(get_session)):
     people = records(session, "people", "person")

@@ -147,14 +147,18 @@ export function TicketPanel({ tickets, plane, ...rest }: { title: string; ticket
 }
 
 /** Latest test results by initiative (or team, type, category), from the same data as Executive Pulse. */
-export function AutomationWidget() {
-  const { data } = useApi<{ automation: { groups: AutoGroups } }>("/api/exec");
+export function AutomationWidget({ initiative }: { initiative?: string }) {
+  // on an initiative's pop-up: only that initiative's tests; on Dashboards: all of them, by initiative
+  const all = useApi<{ automation: { groups: AutoGroups } }>(initiative ? null : "/api/exec");
+  const one = useApi<{ total: number; groups: AutoGroups }>(initiative ? `/api/automation/initiative/${initiative}` : null);
+  const groups = initiative ? one.data?.groups : all.data?.automation.groups;
   return (
     <section className="card widget" aria-label="Automation">
       <div className="row" style={{ marginBottom: 8, flexWrap: "nowrap" }}>
         <b>Automation</b><span className="pill" title="The latest nightly run" style={{ background: "#eceafb", color: "#4338ca", alignSelf: "center" }}>latest run</span>
       </div>
-      {data ? <ResultsPanel groups={data.automation.groups} initial="initiative" /> : <p className="k" style={{ margin: 0 }}>Loading…</p>}
+      {initiative && one.data?.total === 0 ? <p className="k" style={{ margin: 0 }}>No automated tests are linked to this initiative.</p>
+        : groups ? <ResultsPanel groups={groups} initial={initiative ? "type" : "initiative"} /> : <p className="k" style={{ margin: 0 }}>Loading…</p>}
     </section>
   );
 }

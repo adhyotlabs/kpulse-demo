@@ -18,11 +18,15 @@ def group_tests(ran: list[dict], key: str) -> list[dict]:
     return sorted(({"k": k, "total": sum(v.values()), "passed": v["passed"], "failed": v["failed"] + v["error"], "skipped": v["skipped"]} for k, v in c.items()), key=lambda r: -r["total"])
 
 
-def person_automation(who: str, catalogue: list[dict], runs: list[dict]) -> dict:
-    """My Status: the latest nightly run, narrowed to the tests this person owns."""
+# the demo's tests carry a team-area label; this says which real initiative each area belongs to (areas of the 1.4 work, the Kestrel fix, escalations)
+AREA_INITIATIVE = {"core-import": "2026-Q4-1-1", "scan-reliability": "2026-Q4-1-1", "web-reports": "2026-Q4-1-1", "core-assets": "2026-Q4-1-2", "core-org": "2026-Q4-1-3", "vuln-priority": "2026-Q4-1-3"}
+
+
+def person_automation(who: str, catalogue: list[dict], runs: list[dict], initiative: str | None = None) -> dict:
+    """The latest nightly run, narrowed to the tests a person owns (My Status) or to the tests of one initiative (its pop-up)."""
     last = max((r for r in runs if r.get("tests")), key=lambda r: r.get("started") or "", default=None)
     meta = {t["name"]: t for t in catalogue if not t.get("removed")}
-    mine = [{**meta[t["name"]], **t} for t in (last or {}).get("tests", []) if t["name"] in meta and meta[t["name"]].get("owner") == who]
+    mine = [{**meta[t["name"]], **t} for t in (last or {}).get("tests", []) if t["name"] in meta and (AREA_INITIATIVE.get(meta[t["name"]].get("initiative")) == initiative if initiative else meta[t["name"]].get("owner") == who)]
     ran = [t for t in mine if t["outcome"] != "not_run"]
     c = Counter(t["outcome"] for t in ran)
     return {"total": len(ran), "passed": c["passed"], "failed": c["failed"] + c["error"], "skipped": c["skipped"], "pass_pct": rate(c["passed"], len(ran)),
