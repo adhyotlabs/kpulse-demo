@@ -4,6 +4,7 @@ import { month, teamName } from "../format";
 import { OrgFilters, useOrgFilter, type Org } from "../OrgFilters";
 import { useApi } from "../useApi";
 import ExecModal from "../ExecModal";
+import ExecAutomation, { type AutoGroups } from "../ExecAutomation";
 
 export type Data = {
   teams: { team: string; tests: number; pass_pct: number | null; failed: number; open_bugs: number; external: number; fix_pct: number | null; commits: number; ai_commit_pct: number | null; tokens: number }[];
@@ -12,14 +13,13 @@ export type Data = {
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
-  automation: { tests: number; pass_pct: number | null; last_run: string | null; pyramid: { type: string; count: number }[] };
+  automation: { tests: number; pass_pct: number | null; last_run: string | null; groups: AutoGroups; pyramid: { type: string; count: number; passed: number; failed: number }[] };
   ci: { runs: number; failed: number; deploy_green_pct: number | null; green_pct: number | null; by_job: { name: string; runs: number; failed: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
   prod: { summary: { sites: number; monitors: number; issues: number; alerts_weekly: number[] } | null; uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
   org: Org; synced_at: string | null;
 };
 
 const GREEN = "#2E7D5B", RED = "#B42318", AMBER = "#D9A400", INDIGO = "#4F46E5";
-const PYRAMID_COLOR: Record<string, string> = { smoke: "#C7C2F5", ui: "#9C95EC", api: "#6E66DE", unit: INDIGO };
 const pct = (n: number | null | undefined) => (n == null ? "–" : `${n}%`);
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
 const tone = (p: number | null, good: number, ok: number) => (p == null ? undefined : p >= good ? GREEN : p >= ok ? AMBER : RED);
@@ -65,7 +65,7 @@ export default function ExecPulse() {
   const { bugs, cs, ai, automation: au, ci, prod, health } = data;
   const bad = prod.services.filter((s) => s.status !== "up").length;
   const k = cs.kinds[kind], ext = kind === "external";
-  const maxTrend = Math.max(1, ...k.trend.flatMap((t) => [t.created, t.resolved])), maxPy = Math.max(1, ...au.pyramid.map((p) => p.count));
+  const maxTrend = Math.max(1, ...k.trend.flatMap((t) => [t.created, t.resolved]));
   const maxDay = Math.max(1, ...ai.by_day.map((d) => d.tokens)), maxAi = Math.max(1, ...ai.by_team.map((t) => t.tokens)), maxTk = Math.max(1, ...ai.by_ticket.map((t) => t.tokens));
   return (
     <Page title="Executive Pulse" wide>
@@ -146,17 +146,17 @@ export default function ExecPulse() {
             const m = prod.summary, w = m.alerts_weekly, last = w[w.length - 1] ?? 0, before = w[w.length - 2], maxW = Math.max(1, ...w);
             const delta = before ? Math.round((100 * (last - before)) / before) : null;
             const box = (label: string, v: ReactNode, sub: ReactNode, extra?: ReactNode) => (
-              <div style={{ background: "var(--line-2)", borderRadius: 10, padding: "10px 12px", minWidth: 0 }}>
-                <div className="k" style={{ fontSize: 12 }}>{label}</div><div style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 600, lineHeight: 1.15 }}>{v}</div>
+              <div style={{ background: "var(--line-2)", borderRadius: 8, padding: "6px 10px", minWidth: 0 }}>
+                <div className="k" style={{ fontSize: 11 }}>{label}</div><div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 600, lineHeight: 1.1 }}>{v}</div>
                 <div className="k" style={{ fontSize: 11 }}>{sub}</div>{extra}
               </div>);
             return (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                 {box("Sites", m.sites, "monitored")}
                 {box("Monitors", m.monitors, `across all ${m.sites} sites`)}
                 {box("Issues", m.issues, "found by the runs, 30 days")}
                 {box("Alerts", last, <>to on-call, last week{delta != null && <b style={{ color: delta > 0 ? RED : GREEN }}> {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}%</b>}</>,
-                  <div role="img" aria-label={`Alerts per week, oldest first: ${w.join(", ")}`} style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 22, marginTop: 4 }}>
+                  <div role="img" aria-label={`Alerts per week, oldest first: ${w.join(", ")}`} style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 16, marginTop: 3 }}>
                     {w.map((n, i) => <span key={i} title={`${n} alerts`} style={{ flex: 1, height: `${(100 * n) / maxW}%`, background: i === w.length - 1 ? INDIGO : "#C7C2F5", borderRadius: 2 }} />)}</div>)}
               </div>);
           })()}
@@ -168,23 +168,19 @@ export default function ExecPulse() {
               </div>))}
           </div>
         </Card>
-        <Card className="ex4" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
-          <div className="fill" role="img" aria-label={`Test pyramid: ${au.pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`} style={{ alignItems: "center", justifyContent: "stretch" }}>
-            {au.pyramid.map((p) => (
-              <div key={p.type} style={{ flex: 1, width: `${30 + (70 * p.count) / maxPy}%`, background: PYRAMID_COLOR[p.type], color: p.type === "smoke" || p.type === "ui" ? "#22206B" : "#fff", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 14, minHeight: 34 }}>
-                {p.type === "ui" || p.type === "api" ? p.type.toUpperCase() : p.type[0].toUpperCase() + p.type.slice(1)} · {p.count}</div>))}
-          </div>
+        <Card className="ex8" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests in the latest nightly run, split by type, category, initiative and team`}>
+          <ExecAutomation pyramid={au.pyramid} groups={au.groups} />
         </Card>
-        <Card className="ex8" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+        <Card className="ex4" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
             {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By team</div>
-              {ai.by_team.slice(0, 4).map((t) => <Mini key={t.team} label={teamName(t.team)} text={tok(t.tokens)} value={t.tokens} max={maxAi} />)}</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By ticket</div>
-              {ai.by_ticket.slice(0, 4).map((t) => <Mini key={t.ticket} label={t.ticket} text={tok(t.tokens)} value={t.tokens} max={maxTk} />)}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By team</div>
+              {ai.by_team.slice(0, 3).map((t) => <Mini key={t.team} label={teamName(t.team)} text={tok(t.tokens)} value={t.tokens} max={maxAi} />)}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><div className="k" style={{ fontWeight: 600, fontSize: 12 }}>By ticket</div>
+              {ai.by_ticket.slice(0, 3).map((t) => <Mini key={t.ticket} label={t.ticket} text={tok(t.tokens)} value={t.tokens} max={maxTk} />)}</div>
           </div>
         </Card>
       </div>

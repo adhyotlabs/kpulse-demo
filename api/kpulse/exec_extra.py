@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from kpulse import views
 from kpulse.agent_usage import _tokens
 
-PYRAMID = ["smoke", "ui", "api", "unit"]  # top to bottom
+PYRAMID = ["llm", "ui", "api", "db", "unit"]  # top to bottom
 rate = lambda n, of: round(100 * n / of) if of else None  # noqa: E731
 
 
@@ -68,11 +68,19 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
           "by_day": by_day, "by_team": [{"team": k, "tokens": v} for k, v in team_tok.most_common()],
           "by_ticket": [{"ticket": k, "title": title.get(k, ""), "tokens": v} for k, v in tick_tok.most_common(5)]}
 
-    # automation: the pyramid is the catalogue by test type; pass % is the latest run's
-    types = auto["types"]
+    # automation: the latest run, broken up by type (the pyramid), category, initiative and team; pass % is the run's
     last = auto["last"]
-    automation = {"tests": auto["tests"], "pass_pct": auto["kpi"]["pass_pct"], "last_run": (last or {}).get("started"),
-                  "pyramid": [{"type": t, "count": types.get(t, 0)} for t in PYRAMID]}
+    ran = [t for t in (last or {}).get("tests", []) if t["outcome"] != "not_run"]
+
+    def breakup(key):
+        c: dict[str, Counter] = defaultdict(Counter)
+        for t in ran:
+            c[t.get(key) or "other"][t["outcome"]] += 1
+        return sorted(({"k": k, "total": sum(v.values()), "passed": v["passed"], "failed": v["failed"] + v["error"], "skipped": v["skipped"]} for k, v in c.items()), key=lambda r: -r["total"])
+    groups = {k: breakup(k) for k in ("type", "category", "initiative", "team")}
+    by_type = {r["k"]: r for r in groups["type"]}
+    automation = {"tests": auto["tests"], "pass_pct": auto["kpi"]["pass_pct"], "last_run": (last or {}).get("started"), "groups": groups,
+                  "pyramid": [{"type": t, "count": by_type.get(t, {}).get("total", 0), "passed": by_type.get(t, {}).get("passed", 0), "failed": by_type.get(t, {}).get("failed", 0)} for t in PYRAMID]}
 
     # CI: scheduled and push jobs, 30 days
     jobs = [{"name": j["name"], "repo": j["repo"], "runs": j["runs"]} for j in auto["jobs"] if j["runs"]]

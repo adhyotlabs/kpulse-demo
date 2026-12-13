@@ -37,17 +37,20 @@ qa = [p["username"] for p in people if p["team"] == "Quality"]
 tickets = [t for t in rows("plane", "ticket")]
 team_tickets = {t: [x for x in tickets if x["team"] == t] for t in ENG}
 
-# ---- the test suite: a pyramid (many unit, fewer api, few ui, a handful of smoke) and nightly runs ---------------------------------
+# ---- the test suite: a real pyramid (a lot of unit, fewer db and api, some ui, a few llm evals); smoke is a category, not a type ---------------
 SERVICES = ["service-vm-api", "service-vm-ui", "service-docs"]
-MIX = [("unit", 36, "regression"), ("api", 9, "regression"), ("ui", 12, "regression"), ("smoke", 6, "smoke")]
+MIX = [("unit", 212), ("db", 46), ("api", 128), ("ui", 64), ("llm", 22)]
+FAIL = {"unit": 0.01, "db": 0.03, "api": 0.04, "ui": 0.08, "llm": 0.12}  # higher up the pyramid, flakier
+TEAM_INIT = {"CORE": ["core-import", "core-org", "core-assets"], "SCAN": ["scan-reliability"], "VULN": ["vuln-priority"], "WEB": ["web-reports", "core-import"]}
 n = 0
-for typ, count, cat in MIX:
+for typ, count in MIX:
     for i in range(count):
         n += 1
-        team = R.choice(["CORE", "CORE", "SCAN", "VULN", "WEB"])
+        team = R.choices(["CORE", "SCAN", "VULN", "WEB"], weights=[40, 22, 18, 20])[0]
         svc = "service-vm-ui" if typ == "ui" else R.choice(SERVICES[:2])
-        put("qa", "test", f"demo-{n}", {"name": f"test_{typ}_{n:02d}.py::test_{typ}_case_{i + 1}", "category": cat, "owner": R.choice(devs[team]), "team": team,
-            "initiative": "core-import", "automated_by": R.choice(qa), "type": typ, "service": svc,
+        smoke = typ in ("api", "ui") and R.random() < 0.2
+        put("qa", "test", f"demo-{n}", {"name": f"test_{typ}_{n:03d}.py::test_{typ}_case_{i + 1}", "category": "smoke" if smoke else "regression", "owner": R.choice(devs[team]), "team": team,
+            "initiative": R.choice(TEAM_INIT[team]), "automated_by": R.choice(qa), "type": typ, "service": svc,
             "added": (date(2026, 5, 4) + timedelta(days=R.randint(0, 200))).isoformat(), "removed": None, "last_seen": "2026-12-06T20:30:22Z"})
 catalogue = rows("qa", "test")
 
@@ -61,7 +64,7 @@ run_no = 59
 for back in range(8, 0, -1):  # one nightly run a day, 29 Nov .. 6 Dec; the latest carries a few real failures
     run_no += 1
     d = TODAY - timedelta(days=back)
-    tests = [{"name": t["name"], "outcome": outcome(0.05 if back == 1 else 0.02)} for t in catalogue]
+    tests = [{"name": t["name"], "outcome": outcome(FAIL.get(t.get("type"), 0.04) * (1.5 if back == 1 else 0.6))} for t in catalogue]
     c = {o: sum(t["outcome"] == o for t in tests) for o in ("passed", "failed", "skipped")}
     put("qa", "run", str(run_no), {"run": run_no, "event": "schedule", "conclusion": "failure" if c["failed"] else "success", "started": iso(d, 20, 30), "finished": iso(d, 20, 41),
         "seconds": R.randint(420, 700), "url": f"https://gitea.example/kpal/qa-automation/actions/runs/{run_no}", "passed": c["passed"], "failed": c["failed"], "skipped": c["skipped"],
@@ -148,7 +151,7 @@ for name, up, p95, inc, status in [("service-vm-api", 99.97, 182, 1, "up"), ("se
         "last_incident": iso(TODAY - timedelta(days=R.randint(2, 20)), 3) if inc else None})
 
 # the monitoring summary: sites watched, synthetic monitors run on them, issues those runs found (30 days), on-call alerts per week (oldest first)
-put("monitoring", "summary", "demo", {"sites": 14, "monitors": 168, "issues": 27, "alerts_weekly": [11, 8, 13, 9, 10, 7, 9, 6]})
+put("monitoring", "summary", "demo", {"sites": 14, "monitors": 168, "issues": 5, "alerts_weekly": [112, 98, 121, 104, 99, 108, 101, 95]})
 
 # ---- AWS spend by service, category (compute / storage / network) and owner, June to November ------------------------------------
 LINES = [("EC2", "compute", "SCAN", 5200), ("EKS", "compute", "SRE", 3900), ("Lambda", "compute", "WEB", 700), ("S3", "storage", "CORE", 1500), ("EBS", "storage", "SRE", 1100),
