@@ -6,7 +6,7 @@ import { useApi } from "../useApi";
 
 type Data = {
   as_of: string | null;
-  cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; trend: { month: string; created: number; resolved: number }[] };
+  cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; trend: { week: string; created: number; resolved: number }[] };
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
@@ -76,11 +76,11 @@ export default function ExecPulse() {
         <Tile on={tile === "prod"} onClick={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex4" title="CS Issues" lit={lit("CS Issues")} window="90d" big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
+        <Card className="ex4" title="CS Issues" lit={lit("CS Issues")} window="60d" big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, minHeight: 0 }}>
             <div className="fill" style={{ justifyContent: "space-evenly" }}>
               {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], ["Open issues", `${bugs.external} from customers`, String(cs.open), undefined],
-                 ["Defect escape rate", "last 90 days", pct(cs.escape_pct), tone(cs.escape_pct == null ? null : 100 - cs.escape_pct, 90, 75)],
+                 ["Defect escape rate", "last 60 days", pct(cs.escape_pct), tone(cs.escape_pct == null ? null : 100 - cs.escape_pct, 90, 75)],
                  ["Customers, 2+ escalations", cs.escalated.join(", ") || "none", String(cs.escalated.length), cs.escalated.length ? RED : undefined]] as [string, string, string, string | undefined][]).map(([l, sub, v, c]) => (
                 <div key={l} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "6px 0", borderBottom: "1px solid var(--line-2)" }}>
                   <span style={{ fontSize: 14 }}>{l}</span><span className="k" style={{ fontSize: 12, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>
@@ -88,21 +88,38 @@ export default function ExecPulse() {
                 </div>))}
             </div>
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-              <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Created vs resolved, 3 months</div>
-              <div role="img" aria-label={`Created vs resolved: ${cs.trend.map((t) => `${t.month} ${t.created} created, ${t.resolved} resolved`).join("; ")}`}
-                style={{ flex: 1, minHeight: 110, display: "flex", alignItems: "stretch", gap: 12, paddingTop: 6 }}>
+              <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Created vs resolved, last 8 weeks (by week)</div>
+              <div role="img" aria-label={`Created vs resolved: ${cs.trend.map((t) => `week of ${t.week} ${t.created} created, ${t.resolved} resolved`).join("; ")}`}
+                style={{ flex: 1, minHeight: 110, display: "flex", alignItems: "stretch", gap: 4, paddingTop: 6 }}>
                 {cs.trend.map((t) => (
-                  <div key={t.month} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                  <div key={t.week} title={`Week of ${t.week}: ${t.created} created, ${t.resolved} resolved`} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <div style={{ flex: 1, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 3 }}>
                       {([[t.created, INDIGO], [t.resolved, GREEN]] as [number, string][]).map(([n, c], i) => (
-                        <div key={i} style={{ flex: 1, maxWidth: 22, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center" }}>
-                          <b style={{ fontSize: 11 }}>{n}</b><span style={{ width: "100%", height: `${(75 * n) / maxTrend}%`, minHeight: 2, background: c, borderRadius: "3px 3px 0 0" }} /></div>))}
+                        <div key={i} style={{ flex: 1, maxWidth: 14, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center" }}>
+                          <b style={{ fontSize: 9 }}>{n}</b><span style={{ width: "100%", height: `${(75 * n) / maxTrend}%`, minHeight: 2, background: c, borderRadius: "3px 3px 0 0" }} /></div>))}
                     </div>
-                    <div className="k" style={{ textAlign: "center", fontSize: 11, marginTop: 3 }}>{month(t.month).slice(0, 3)}</div>
+                    <div className="k" style={{ textAlign: "center", fontSize: 9, marginTop: 3 }}>{new Date(t.week + "T00:00").toLocaleDateString("en", { month: "short", day: "numeric" })}</div>
                   </div>))}
               </div>
               <div className="wlegend" style={{ paddingTop: 4 }}><span><i style={{ background: INDIGO }} />Created</span><span><i style={{ background: GREEN }} />Resolved</span></div>
             </div>
+          </div>
+        </Card>
+        <Card className="ex4" title="CI runs" lit={lit("CI runs")} window="30d" big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
+          <div className="fill">
+            <div role="img" aria-label="Latest CI runs, oldest first" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4 }}>
+              {ci.latest.map((r, i) => <span key={i} title={r} style={{ aspectRatio: "1", borderRadius: 3, background: r === "success" ? GREEN : RED }} />)}</div>
+            {ci.weakest && <div className="k" style={{ fontSize: 13 }}>Weakest: <b style={{ color: "var(--ink)" }}>{ci.weakest.repo} · {ci.weakest.name}</b>, green in {ci.weakest.green_pct}% of runs</div>}
+          </div>
+        </Card>
+        <Card className="ex4" title="Prod monitoring" lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
+          line={`${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} incidents, last 30 days`}>
+          <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "space-evenly", gap: "8px 12px" }}>
+            {prod.services.map((s) => (
+              <div key={s.service} title={`${s.status} · p95 ${s.p95_ms} ms`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, minWidth: 0 }}>
+                <span style={{ width: 10, height: 10, borderRadius: 5, background: s.status === "up" ? GREEN : AMBER, flex: "none" }} />
+                <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.service}</span><b>{s.uptime_30d}%</b>
+              </div>))}
           </div>
         </Card>
         <Card className="ex8" title="AI usage" window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
@@ -122,23 +139,6 @@ export default function ExecPulse() {
             {au.pyramid.map((p) => (
               <div key={p.type} style={{ flex: 1, width: `${30 + (70 * p.count) / maxPy}%`, background: PYRAMID_COLOR[p.type], color: p.type === "smoke" || p.type === "ui" ? "#22206B" : "#fff", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 14, minHeight: 34 }}>
                 {p.type === "ui" || p.type === "api" ? p.type.toUpperCase() : p.type[0].toUpperCase() + p.type.slice(1)} · {p.count}</div>))}
-          </div>
-        </Card>
-        <Card className="ex4" title="CI runs" lit={lit("CI runs")} window="30d" big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
-          <div className="fill">
-            <div role="img" aria-label="Latest CI runs, oldest first" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4 }}>
-              {ci.latest.map((r, i) => <span key={i} title={r} style={{ aspectRatio: "1", borderRadius: 3, background: r === "success" ? GREEN : RED }} />)}</div>
-            {ci.weakest && <div className="k" style={{ fontSize: 13 }}>Weakest: <b style={{ color: "var(--ink)" }}>{ci.weakest.repo} · {ci.weakest.name}</b>, green in {ci.weakest.green_pct}% of runs</div>}
-          </div>
-        </Card>
-        <Card className="ex4" title="Prod monitoring" lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
-          line={`${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} incidents, last 30 days`}>
-          <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "space-evenly", gap: "8px 12px" }}>
-            {prod.services.map((s) => (
-              <div key={s.service} title={`${s.status} · p95 ${s.p95_ms} ms`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, minWidth: 0 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 5, background: s.status === "up" ? GREEN : AMBER, flex: "none" }} />
-                <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.service}</span><b>{s.uptime_30d}%</b>
-              </div>))}
           </div>
         </Card>
       </div>

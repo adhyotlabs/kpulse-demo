@@ -31,12 +31,16 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     for t in bugs:
         if t["status"] in open_statuses:
             by_team[t["team"]]["external" if ext(t) else "internal"] += 1
-    recent = [t for t in bugs if (t.get("created") or "")[:10] >= (today - timedelta(days=90)).isoformat()]
-    # customers with two or more customer-reported bugs still open, and created vs resolved for the last three closed months
+    recent = [t for t in bugs if (t.get("created") or "")[:10] >= (today - timedelta(days=60)).isoformat()]
+    # customers with two or more customer-reported bugs still open, and created vs resolved per week for the last 8 weeks
     per_customer = Counter(x.split(":", 1)[1] for t in bugs if ext(t) and t["status"] in open_statuses for x in t["labels"] if x.startswith("customer:"))
-    this_month = today.replace(day=1)
-    months = [(this_month - timedelta(days=1 + 31 * i)).strftime("%Y-%m") for i in range(2, -1, -1)]  # ponytail: 31-day steps are safe from the 1st of a month; a calendar library if exactness matters
-    trend = [{"month": m, "created": sum((t.get("created") or "")[:7] == m for t in bugs), "resolved": sum(t["status"] == "done" and (t.get("updated") or "")[:7] == m for t in bugs)} for m in months]
+    first = today - timedelta(days=55)  # 8 weeks, today included
+    trend = [{"week": (first + timedelta(days=7 * i)).isoformat(), "created": 0, "resolved": 0} for i in range(8)]
+    for t in bugs:
+        for field, d in (("created", t.get("created")), ("resolved", t.get("updated") if t["status"] == "done" else None)):
+            n = (date.fromisoformat(d[:10]) - first).days // 7 if d else -1
+            if 0 <= n < 8 and date.fromisoformat(d[:10]) <= today:
+                trend[n][field] += 1
     open_ext = sum(c["external"] for c in by_team.values())
     bugs_out = {"open": sum(sum(c.values()) for c in by_team.values()), "external": open_ext, "escape_pct": rate(sum(ext(t) for t in recent), len(recent)),
                 "by_team": sorted(({"team": k, "internal": v["internal"], "external": v["external"]} for k, v in by_team.items()), key=lambda r: -(r["internal"] + r["external"]))}
