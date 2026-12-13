@@ -181,5 +181,26 @@ for who, text, by, done, d in [
     at = datetime(2026, 12, 7 - d, 10, 0).strftime("%Y-%m-%d %H:%M:%S.000000")
     con.execute("insert into action_items(person, text, created_by, done, created_at, done_at) values (?,?,?,?,?,?)", (who, text, by, done, at, at if done else None))
 
+# Mattermost: chat is "connected" and every engineer has a week of messages; Blocked by: the blocked tickets say what blocks them
+RC = random.Random(13)
+CHANNELS = ["team-core", "engineering", "standup", "releases", "incidents"]
+LINES = ["Can someone review the fix for {t} before standup?", "{t} is waiting on the API change, I will pick it up after lunch.", "Heads up: the nightly run is red on {t}, looking now.",
+         "Who can take {t}? It has been idle for a week.", "Merged the rate-limit change, please re-test {t}.", "Kestrel asked for an update on {t} today, can we give them a date?",
+         "Blocked on {t}: need the staging key rotated, can SRE help?", "Pairing on {t} at 3pm, join if you can.", "Release 1.4.1 notes are in the wiki, please check {t} is listed."]
+con.execute("delete from records where source='chat'")
+put("chat", "status", "status", {"connected": True})
+tick = [k for (k,) in con.execute("select key from records where source='plane' and kind='ticket' and key like 'CORE-%' limit 30")]
+for (u,) in con.execute("select json_extract(data,'$.username') from records where source='people' and kind='person' and json_extract(data,'$.team') in ('CORE','SCAN','VULN','WEB','Quality')").fetchall():
+    chans = {c: RC.randint(1, 9) for c in RC.sample(CHANNELS, RC.randint(2, 4))}
+    latest = [{"channel": RC.choice(list(chans)), "at": f"2026-12-0{RC.randint(1, 6)}T{RC.randint(8, 18):02d}:{RC.randint(0, 59):02d}:00Z", "id": f"m{RC.randint(10000, 99999)}",
+               "text": RC.choice(LINES).format(t=RC.choice(tick))} for i in range(3)]
+    latest.sort(key=lambda m: m["at"], reverse=True)
+    put("chat", "week", u, {"username": u, "total": sum(chans.values()), "channels": chans, "latest": latest})
+con.execute("update records set data=json_set(data,'$.assignee','kunal-deshpande') where source='plane' and key='CORE-134'")  # a blocked ticket on Kunal, so his Blocked by is not empty
+con.execute("delete from blockers")
+for tk, text, by, d in [("CORE-134", "CORE-52: waiting on the org default scan window change before the import can be fixed", "anand-rao", 2),
+                        ("CORE-52", "Decision needed from Product on the default window (7 or 14 days)", "pooja-bhattacharya", 4)]:
+    con.execute("insert into blockers(ticket, text, by, at) values (?,?,?,?)", (tk, text, by, datetime(2026, 12, 7 - d, 11, 0).strftime("%Y-%m-%d %H:%M:%S.000000")))
+
 con.commit()
 print(con.execute("select source, kind, count(*) from records group by 1,2").fetchall())

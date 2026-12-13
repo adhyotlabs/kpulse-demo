@@ -24,7 +24,7 @@ const GREEN = "#2E7D5B", RED = "#B42318", AMBER = "#D9A400", INDIGO = "#4F46E5";
 const pct = (n: number | null | undefined) => (n == null ? "–" : `${n}%`);
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
 const tone = (p: number | null, good: number, ok: number) => (p == null ? undefined : p >= good ? GREEN : p >= ok ? AMBER : RED);
-// the widgets each KPI tile is made from: clicking a tile highlights them
+// the widgets each KPI tile is made from: clicking a tile highlights them, clicking its number opens the modal
 const BELONGS: Record<string, string[]> = { health: ["Automation", "CI runs", "Prod monitoring"], automation: ["Automation"], ci: ["CI runs"], bugs: ["CS Issues"], ai: ["AI usage"], prod: ["Prod monitoring"] };
 type S = "good" | "watch" | "act";
 const grade = (p: number | null, good: number, ok: number): S | undefined => (p == null ? undefined : p >= good ? "good" : p >= ok ? "watch" : "act");
@@ -38,10 +38,14 @@ const Card = ({ title, window, big, bigColor, line, className, lit, onOpen, chil
   </section>
 );
 
-const Tile = ({ label, value, sub, color, title, on, onClick }: { label: string; value: ReactNode; sub: string; color?: string; title?: string; on: boolean; onClick: () => void }) => (
-  <button className="card tile tilebtn" title={title ?? "Click for the numbers behind this"} aria-pressed={on} onClick={onClick} style={{ boxShadow: on ? `0 0 0 3px ${INDIGO}` : undefined }}>
-    <div className="k">{label}</div><div className="v" style={{ color }}>{value}</div><div className="k" style={{ fontSize: 13 }}>{sub}</div>
-  </button>
+/** A KPI tile: clicking the tile lights up the widgets it is made from; clicking its number opens the numbers behind it. */
+const Tile = ({ label, value, sub, color, title, on, onClick, onOpen }: { label: string; value: ReactNode; sub: string; color?: string; title?: string; on: boolean; onClick: () => void; onOpen: () => void }) => (
+  <div className="card tile tilebtn" role="button" tabIndex={0} title={title ?? "Click to highlight its widgets"} aria-pressed={on} onClick={onClick}
+    onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onClick(); }} style={{ boxShadow: on ? `0 0 0 3px ${INDIGO}` : undefined, cursor: "pointer" }}>
+    <div className="k">{label}</div>
+    <button className="v bignum" title="Click for the numbers behind this" onClick={(e) => { e.stopPropagation(); onOpen(); }} style={{ color }}>{value}</button>
+    <div className="k" style={{ fontSize: 13 }}>{sub}</div>
+  </div>
 );
 
 export default function ExecPulse() {
@@ -49,9 +53,9 @@ export default function ExecPulse() {
   const [tile, setTile] = useState<string | null>(null);
   const [aiBy, setAiBy] = useState<"team" | "ticket" | "person">("team");
   const [kind, setKind] = useState<"external" | "internal">("external");  // which bugs the bugs tile and the CS Issues widget show
-  const pick = (id: string) => {
-    setTile(id);
-  };
+  const [modal, setModal] = useState<string | null>(null);
+  const pick = (id: string) => { setTile(id); setModal(id); };  // the number: open the modal (and keep the widgets lit behind it)
+  const mark = (id: string) => setTile((t) => (t === id ? null : id));  // the tile: just light up its widgets
   const lit = (title: string) => (tile ? BELONGS[tile].includes(title) : null);
   const { data, error } = useApi<Data>(`/api/exec?${f.query}`);
   if (!data) return <Page title="Executive Pulse" wide><Loading error={error} /></Page>;
@@ -64,20 +68,20 @@ export default function ExecPulse() {
     <Page title="Executive Pulse" wide>
       <OrgFilters org={data.org} f={f} />
       <div className="dtiles" aria-label="Key numbers">
-        <Tile on={tile === "health"} onClick={() => pick("health")} label="Health score" value={health.score ?? "–"} color={tone(health.score, 85, 70)} sub="of 100" title={`The average of: ${health.parts.map((p) => `${p.label} ${pct(p.pct)}`).join(", ")}`} />
-        <Tile on={tile === "automation"} onClick={() => pick("automation")} label="Automation pass" value={pct(au.pass_pct)} color={tone(au.pass_pct, 95, 85)} sub={`of ${au.tests} tests, latest run`} />
-        <div className="card tile tilebtn" style={{ boxShadow: tile === "bugs" ? `0 0 0 3px ${INDIGO}` : undefined, cursor: "default" }}>
+        <Tile on={tile === "health"} onClick={() => mark("health")} onOpen={() => pick("health")} label="Health score" value={health.score ?? "–"} color={tone(health.score, 85, 70)} sub="of 100" title={`The average of: ${health.parts.map((p) => `${p.label} ${pct(p.pct)}`).join(", ")}`} />
+        <Tile on={tile === "automation"} onClick={() => mark("automation")} onOpen={() => pick("automation")} label="Automation pass" value={pct(au.pass_pct)} color={tone(au.pass_pct, 95, 85)} sub={`of ${au.tests} tests, latest run`} />
+        <div className="card tile tilebtn" role="button" tabIndex={0} aria-pressed={tile === "bugs"} onClick={() => mark("bugs")} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) mark("bugs"); }} style={{ boxShadow: tile === "bugs" ? `0 0 0 3px ${INDIGO}` : undefined, cursor: "pointer" }}>
           <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
             <span className="k">{ext ? "External bugs" : "Internal bugs"}</span>
             <span role="group" aria-label="Bug type" style={{ display: "inline-flex", border: "1px solid var(--line)", borderRadius: 999, overflow: "hidden" }}>
               {(["external", "internal"] as const).map((x) => <button key={x} aria-pressed={kind === x} onClick={() => setKind(x)} style={{ border: 0, font: "inherit", fontSize: 11, padding: "2px 8px", cursor: "pointer", background: kind === x ? INDIGO : "transparent", color: kind === x ? "#fff" : "inherit" }}>{x === "external" ? "Ext" : "Int"}</button>)}
             </span>
           </div>
-          <button className="v bignum" title="Click for the numbers behind this" onClick={() => pick("bugs")} style={{ color: ext && k.open ? RED : undefined }}>{k.open}</button>
+          <button className="v bignum" title="Click for the numbers behind this" onClick={(e) => { e.stopPropagation(); pick("bugs"); }} style={{ color: ext && k.open ? RED : undefined }}>{k.open}</button>
           <div className="k" style={{ fontSize: 13 }}>{cs.kinds.internal.open} internal · {cs.kinds.external.open} external, open</div>
         </div>
-        <Tile on={tile === "ai"} onClick={() => pick("ai")} label="AI-assisted commits" value={pct(ai.commit_pct)} sub="of commits, last 30 days" />
-        <Tile on={tile === "prod"} onClick={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
+        <Tile on={tile === "ai"} onClick={() => mark("ai")} onOpen={() => pick("ai")} label="AI-assisted commits" value={pct(ai.commit_pct)} sub="of commits, last 30 days" />
+        <Tile on={tile === "prod"} onClick={() => mark("prod")} onOpen={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
         <Card className="ex4 exr1" title="CS Issues" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${k.open} open`} line={ext ? "customer-reported bugs, incidents and escalations" : "bugs found by our own teams, and incidents"}>
@@ -192,7 +196,7 @@ export default function ExecPulse() {
           })()}
         </Card>
       </div>
-      {tile && <ExecModal id={tile} data={data} onClose={() => setTile(null)} />}
+      {modal && <ExecModal id={modal} data={data} onClose={() => setModal(null)} />}
     </Page>
   );
 }

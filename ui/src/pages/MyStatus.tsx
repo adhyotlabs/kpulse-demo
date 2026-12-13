@@ -6,7 +6,7 @@ import { GoLink, itemHref } from "../links";
 import { del, get, patch, post, put } from "../api";
 import { Loading, Page, useMe, useViewAs } from "../Shell";
 import { day, statusClass, statusLabel, teamName, time } from "../format";
-import { TicketKey, planUrl, usePlane } from "../Plane";
+import { TicketKey, linkify, planUrl, usePlane } from "../Plane";
 import { useApi } from "../useApi";
 import { Icon } from "../Icons";
 import { usePeople } from "../usePeople";
@@ -153,7 +153,7 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
           {w.attention.map((t) => <Row key={t.key} left={tk(t)} right={<span style={{ display: "inline-flex", gap: 4 }}>{t.reasons.slice(0, 2).map((r) => <span key={r} className="chipr">{r.replace(/^No update for (\d+) days/, (_, n) => `${statusLabel(t.status)} · ${n}d`)}</span>)}</span>} />)}</>}
       </Card>
       <Card title="Blocked by" n={w.blocked.length}>
-        {w.blocked.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blocked.map((t) => <BlockedRow key={t.key} t={t} tk={tk(t)} name={name} onChange={onChange} />)}
+        {w.blocked.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blocked.map((t) => <BlockedRow key={t.key} t={t} tk={tk(t)} name={name} plane={plane} onChange={onChange} />)}
       </Card>
       <Card title="Sprint tickets" n={w.sprint_tickets.length} sub={w.sprint?.name}>
         {w.sprint_tickets.length === 0 ? <Empty>No tickets in this sprint.</Empty> : w.sprint_tickets.map((t) => <Row key={t.key} left={tk(t)} sub={meta(t)} right={<Pill s={t.status} />} />)}
@@ -201,7 +201,7 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
 }
 
 /** A blocked ticket and what is blocking it. Nothing in Plane says why a ticket is blocked, so anyone can write it here. */
-function BlockedRow({ t, tk, name, onChange }: { t: Work["blocked"][number]; tk: React.ReactNode; name: (u?: string | null) => string; onChange: () => void }) {
+function BlockedRow({ t, tk, name, plane, onChange }: { plane: string; t: Work["blocked"][number]; tk: React.ReactNode; name: (u?: string | null) => string; onChange: () => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(t.blocked_by?.text ?? "");
   const [err, setErr] = useState("");
@@ -221,7 +221,7 @@ function BlockedRow({ t, tk, name, onChange }: { t: Work["blocked"][number]; tk:
           <button className="btn" style={{ minHeight: 32, fontSize: 14 }} onClick={() => { setEditing(false); setText(t.blocked_by?.text ?? ""); }}>Cancel</button>
         </div>
       ) : t.blocked_by ? (
-        <div className="bnote"><b>Blocked by:</b> {t.blocked_by.text} <span className="k">· {name(t.blocked_by.by).split(" ")[0]} · {day(t.blocked_by.at)}</span>
+        <div className="bnote"><b>Blocked by:</b> {linkify(t.blocked_by.text, plane)} <span className="k">· {name(t.blocked_by.by).split(" ")[0]} · {day(t.blocked_by.at)}</span>
           <button className="lnk2" style={{ marginLeft: 6 }} onClick={() => setEditing(true)}>Edit</button></div>
       ) : (
         <div className="bnote none">Not recorded yet · <button className="lnk2" onClick={() => setEditing(true)}>Add what is blocking this</button></div>)}
