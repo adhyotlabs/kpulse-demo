@@ -75,7 +75,6 @@ export default function Shell() {
           {MAIN.map(link)}
           <div className="grp">Settings</div>
           {SETTINGS.map(link)}
-          <p className="side-foot">Run by SRE · #sre</p>
         </nav>
         <div className="main">
           <header className="top">
