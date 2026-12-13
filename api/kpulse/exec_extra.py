@@ -32,8 +32,8 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
         if t["status"] in open_statuses:
             by_team[t["team"]]["external" if ext(t) else "internal"] += 1
     recent = [t for t in bugs if (t.get("created") or "")[:10] >= (today - timedelta(days=90)).isoformat()]
-    # customers with two or more customer-reported bugs in the last 90 days, and created vs resolved for the last three closed months
-    per_customer = Counter(x.split(":", 1)[1] for t in recent if ext(t) for x in t["labels"] if x.startswith("customer:"))
+    # customers with two or more customer-reported bugs still open, and created vs resolved for the last three closed months
+    per_customer = Counter(x.split(":", 1)[1] for t in bugs if ext(t) and t["status"] in open_statuses for x in t["labels"] if x.startswith("customer:"))
     this_month = today.replace(day=1)
     months = [(this_month - timedelta(days=1 + 31 * i)).strftime("%Y-%m") for i in range(2, -1, -1)]  # ponytail: 31-day steps are safe from the 1st of a month; a calendar library if exactness matters
     trend = [{"month": m, "created": sum((t.get("created") or "")[:7] == m for t in bugs), "resolved": sum(t["status"] == "done" and (t.get("updated") or "")[:7] == m for t in bugs)} for m in months]

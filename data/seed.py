@@ -106,12 +106,37 @@ for i in range(18):
     put("agentusage", "usage", f"demo-{i}", {"at": iso(TODAY - timedelta(days=R.randint(0, 20)), R.randint(8, 22)), "character": AI_PEOPLE[team], "ticket": tk["key"], "pr": None,
         "tokens": {"input_tokens": R.randint(40_000, 400_000), "output_tokens": R.randint(8_000, 90_000), "cache_creation_input_tokens": R.randint(0, 200_000)}, "session_pct": R.randint(5, 45), "week_pct": R.randint(10, 60)})
 
-# ---- external bugs: a few open and recent bugs came from customers -----------------------------------------------------------------
-customers = ["deccan-agro", "borealis-energy", "driftwood-retail"]  # three customers, so some have two or more escalations
-bugs = sorted((t for t in tickets if t["type"] == "Bug" and t["created"][:10] >= "2026-09-08"), key=lambda t: t["key"])
-for i, t in enumerate(bugs[::5]):
-    t["labels"] = sorted({*t["labels"], f"customer:{customers[i % 3]}"})
-    con.execute("update records set data=? where source='plane' and kind='ticket' and key=?", (json.dumps(t), t["key"]))
+# ---- bugs: a realistic flow (about 65-80 created a month across the teams, most resolved, a backlog that builds, ~11% reported by customers) ----
+con.execute("delete from records where source='plane' and kind='ticket' and json_extract(data, '$.demo_seed') = 1")  # rerun-safe
+tickets = rows("plane", "ticket")
+nums = {}
+for t in tickets:
+    team, n = t["key"].rsplit("-", 1)
+    nums[team] = max(nums.get(team, 0), int(n))
+AREAS = {"CORE": ["Asset list", "Org settings", "API keys", "CSV import", "Tenancy checks", "User invites", "Audit log"], "SCAN": ["Scheduler", "Scan queue", "Domain verify", "Port scan", "TLS check", "Agent heartbeat"],
+         "VULN": ["Feed sync", "CVE matching", "Severity scoring", "Report export", "Email digest"], "WEB": ["Dashboard", "Asset table", "Filters", "Settings form", "Login page", "Charts"],
+         "SRE": ["Alert rules", "Grafana panel", "Backup job", "Autoscaling", "Log shipping"], "DEVOPS": ["CI pipeline", "Image build", "Deploy job", "Secrets rotation"]}
+SYMPTOMS = ["times out on large orgs", "shows stale data after refresh", "returns 500 for empty input", "duplicates rows after a retry", "wrong count after filtering", "is slow (over 5s) at peak",
+            "drops the last item", "fails silently", "double-sends notifications", "shows the wrong timezone", "breaks on non-ASCII names", "paginates incorrectly"]
+TEAM_W = {"CORE": 24, "SCAN": 22, "VULN": 18, "WEB": 20, "SRE": 10, "DEVOPS": 6}
+cust = [c["name"].lower().replace(" ", "-") for c in rows("customers", "customer")][:10]
+cust_w = [9, 6, 4, 3, 2, 2, 1, 1, 1, 1]  # a few customers raise most of the issues
+MONTHS = [(date(2026, 9, 1), 30, 71, 0.97), (date(2026, 10, 1), 31, 64, 0.95), (date(2026, 11, 1), 30, 78, 0.90), (date(2026, 12, 1), 6, 24, 0.55)]
+for start, days, count, resolve in MONTHS:
+    for _ in range(count):
+        team = R.choices(list(TEAM_W), weights=TEAM_W.values())[0]
+        nums[team] = nums.get(team, 0) + 1
+        made = start + timedelta(days=R.randint(0, days - 1), hours=0)
+        lag = R.randint(1, 12)
+        done = R.random() < resolve and made + timedelta(days=lag) < TODAY
+        status = "done" if done else R.choices(["todo", "in_progress", "in_review", "in_qa", "blocked"], weights=[40, 25, 12, 13, 10])[0]
+        upd = made + timedelta(days=lag) if done else made + timedelta(days=R.randint(0, max(0, (TODAY - made).days - 1)))
+        labels = ["bug"] + ([f"customer:{R.choices(cust, weights=cust_w)[0]}"] if R.random() < 0.11 else [])
+        key = f"{team}-{nums[team]}"
+        put("plane", "ticket", key, {"key": key, "team": team, "title": f"{R.choice(AREAS[team])}: {R.choice(SYMPTOMS)}", "status": status,
+            "assignee": R.choice(devs[team]) if (done or status != "todo" or R.random() < 0.5) else None, "sprint": None, "epic": None, "release": None, "priority": R.choice(["low", "medium", "medium", "high", "urgent"]),
+            "updated": datetime(upd.year, upd.month, upd.day, 10, R.randint(0, 59)).isoformat(), "labels": labels, "type": "Bug", "in_plane": None,
+            "created": datetime(made.year, made.month, made.day, 9, R.randint(0, 59)).isoformat(), "estimate": R.choice([1, 2, 3, 5]), "demo_seed": 1})
 
 # ---- prod monitoring --------------------------------------------------------------------------------------------------------------
 for name, up, p95, inc, status in [("service-vm-api", 99.97, 182, 1, "up"), ("service-vm-ui", 99.99, 96, 0, "up"), ("service-docs", 99.82, 240, 2, "degraded"),
