@@ -33,14 +33,6 @@ def test_a_team_filter_narrows_bugs():
     assert exec_extra(auto, bugs, [], [], [], {"todo"}, TODAY)["bugs"]["open"] == 2
 
 
-def test_attention_puts_red_first_and_names_the_problem():
-    auto = {"commits": {"ai": 0, "total": 0}, "types": {}, "tests": 0, "last": None, "jobs": [], "kpi": {"pass_pct": 80, "deploys": 0, "green_pct": None}}
-    bugs = [{"key": "A-1", "type": "Bug", "team": "CORE", "status": "todo", "labels": ["customer:x"], "created": "2026-12-01", "title": "t"}]
-    out = exec_extra(auto, bugs, [], [], [{"service": "s", "status": "degraded", "uptime_30d": 99.1, "incidents_30d": 2}], {"todo"}, TODAY)["attention"]
-    assert out[0]["level"] == "red" and "customer-reported" in out[0]["text"]
-    assert any("s is degraded" in a["text"] for a in out) and len(out) <= 4
-
-
 def test_cs_issues_count_escalated_customers_and_trend():
     mk = lambda k, st, c, u, cust: {"key": k, "type": "Bug", "team": "CORE", "status": st, "labels": ["bug"] + ([f"customer:{cust}"] if cust else []), "created": c, "updated": u, "title": "t"}  # noqa: E731
     bugs = [mk("A-1", "todo", "2026-11-03", "2026-11-03", "acme"), mk("A-2", "done", "2026-11-10", "2026-11-20", "acme"), mk("A-3", "done", "2026-10-05", "2026-11-02", None)]

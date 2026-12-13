@@ -10,7 +10,7 @@ export function useOrgFilter() {
            clear: () => { setDir(""); setEm(""); setTeam(""); } };
 }
 
-export function OrgFilters({ org, f, note }: { org: Org; f: ReturnType<typeof useOrgFilter>; note: string }) {
+export function OrgFilters({ org, f, note }: { org: Org; f: ReturnType<typeof useOrgFilter>; note?: string }) {
   const ems = org.filter((d) => !f.dir || d.director === f.dir).flatMap((d) => d.ems);
   const teams = ems.filter((e) => !f.em || e.em === f.em).flatMap((e) => e.teams).sort();
   const pick = (set: (v: string) => void, ...reset: ((v: string) => void)[]) => (e: React.ChangeEvent<HTMLSelectElement>) => { set(e.target.value); reset.forEach((r) => r("")); };
@@ -23,7 +23,7 @@ export function OrgFilters({ org, f, note }: { org: Org; f: ReturnType<typeof us
       {sel("EM", f.em, pick(f.setEm, f.setTeam), ems.map((e) => [e.em, e.name]))}
       {sel("Team", f.team, pick(f.setTeam), teams.map((t) => [t, teamName(t)]))}
       {f.any && <button className="btn" style={{ minHeight: 34, fontSize: 14 }} onClick={f.clear}>Clear</button>}
-      <span className="k" style={{ marginLeft: "auto" }}>{note}</span>
+      {note && <span className="k" style={{ marginLeft: "auto" }}>{note}</span>}
     </div>
   );
 }

@@ -82,28 +82,7 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     parts = [("Test pass", automation["pass_pct"]), ("CI green", ci["green_pct"]), ("Prod uptime", prod["uptime_pct"])]
     known = [v for _, v in parts if v is not None]
     health = {"score": round(sum(known) / len(known)) if known else None, "parts": [{"label": k, "pct": v} for k, v in parts]}
-    out = {"health": health, "bugs": bugs_out, "cs": cs, "ai": ai, "automation": automation, "ci": ci, "prod": prod}
-    return {**out, "attention": attention(out)}
-
-
-def attention(x: dict) -> list[dict]:
-    """What a VP should look at first: at most four plain sentences, red before amber."""
-    items = []
-    if x["cs"]["escalated"]:
-        items.append(("red", "Customers", "2 or more escalations from " + ", ".join(x["cs"]["escalated"]), "/dashboards"))
-    if x["bugs"]["external"]:
-        teams = ", ".join(t["team"] for t in x["bugs"]["by_team"] if t["external"])
-        items.append(("red", "Quality", f"{x['bugs']['external']} customer-reported bug{'s' if x['bugs']['external'] > 1 else ''} still open ({teams})", "/dashboards"))
-    bad = [s for s in x["prod"]["services"] if s["status"] != "up"]
-    if bad:
-        items.append(("amber", "Prod", f"{bad[0]['service']} is {bad[0]['status']}: {bad[0]['uptime_30d']}% uptime, {bad[0]['incidents_30d']} incidents in 30 days", ""))
-    w = x["ci"]["weakest"]
-    if w and w["green_pct"] is not None and w["green_pct"] < 60:
-        items.append(("amber", "CI", f"{w['repo']} {w['name']} is green in only {w['green_pct']}% of runs", "/automation"))
-    pp = x["automation"]["pass_pct"]
-    if pp is not None and pp < 90:
-        items.append(("amber", "Quality", f"Test pass rate is {pp}%, under the 90% line", "/automation"))
-    return [{"level": l, "area": a, "text": t, "href": h} for l, a, t, h in sorted(items, key=lambda i: i[0] != "red")[:4]]
+    return {"health": health, "bugs": bugs_out, "cs": cs, "ai": ai, "automation": automation, "ci": ci, "prod": prod}
 
 
 def cloud_costs(rows: list[dict], today: date) -> dict:

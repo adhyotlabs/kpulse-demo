@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { Loading, Page } from "../Shell";
 import { month, teamName } from "../format";
 import { OrgFilters, useOrgFilter, type Org } from "../OrgFilters";
@@ -8,7 +7,6 @@ import { useApi } from "../useApi";
 type Data = {
   as_of: string | null;
   cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; trend: { month: string; created: number; resolved: number }[] };
-  attention: { level: "red" | "amber"; area: string; text: string; href: string }[];
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
@@ -53,25 +51,14 @@ export default function ExecPulse() {
   const f = useOrgFilter();
   const { data, error } = useApi<Data>(`/api/exec?${f.query}`);
   if (!data) return <Page title="Executive Pulse" wide><Loading error={error} /></Page>;
-  const { bugs, cs, ai, automation: au, ci, prod, health, attention } = data;
+  const { bugs, cs, ai, automation: au, ci, prod, health } = data;
   const bad = prod.services.filter((s) => s.status !== "up").length;
   const maxTrend = Math.max(1, ...cs.trend.flatMap((t) => [t.created, t.resolved])), maxPy = Math.max(1, ...au.pyramid.map((p) => p.count));
   const maxDay = Math.max(1, ...ai.by_day.map((d) => d.tokens)), maxAi = Math.max(1, ...ai.by_team.map((t) => t.tokens)), maxTk = Math.max(1, ...ai.by_ticket.map((t) => t.tokens));
   return (
-    <Page title="Executive Pulse" wide intro={`Finance as of the end of ${month(data.as_of)} · demo snapshot.`}>
-      <OrgFilters org={data.org} f={f} note="Narrows tests, bugs, AI usage and commits; finance, CI and prod stay company-wide" />
-      <section className="card" aria-label="Needs attention">
-        <b>Needs attention</b>
-        {attention.length === 0 ? <p className="k" style={{ margin: "8px 0 0" }}>Nothing needs your attention right now.</p> : (
-          <div className="exattn" style={{ marginTop: 8 }}>
-            {attention.map((a, i) => {
-              const inner = <><span className="k" style={{ width: 80, flex: "none", fontWeight: 700, textTransform: "uppercase", fontSize: 11, letterSpacing: ".04em" }}>{a.area}</span><span>{a.text}</span></>;
-              const style = { borderLeftColor: a.level === "red" ? RED : AMBER };
-              return a.href ? <Link key={i} to={a.href} style={style}>{inner}</Link> : <div key={i} style={style}>{inner}</div>;
-            })}
-          </div>)}
-      </section>
-      <div className="dtiles" style={{ marginTop: 16 }} aria-label="Key numbers">
+    <Page title="Executive Pulse" wide>
+      <OrgFilters org={data.org} f={f} />
+      <div className="dtiles" aria-label="Key numbers">
         <Tile label="Health score" value={health.score ?? "–"} color={tone(health.score, 85, 70)} sub="of 100" title={`The average of: ${health.parts.map((p) => `${p.label} ${pct(p.pct)}`).join(", ")}`} />
         <Tile label="Automation pass" value={pct(au.pass_pct)} color={tone(au.pass_pct, 95, 85)} sub={`of ${au.tests} tests, latest run`} />
         <Tile label="External bugs" value={bugs.external} color={bugs.external ? RED : GREEN} sub="customer-reported, open" />
