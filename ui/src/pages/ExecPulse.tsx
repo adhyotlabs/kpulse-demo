@@ -77,8 +77,8 @@ export default function ExecPulse() {
         <Tile on={tile === "prod"} onClick={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex6" title="CS Issues" lit={lit("CS Issues")} status={bugs.external ? "act" : bugs.open > 10 ? "watch" : "good"} big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
-          <div style={{ flex: 1, display: "grid", gridTemplateColumns: "2fr 1fr", gap: 28, minHeight: 0 }}>
+        <Card className="ex4" title="CS Issues" lit={lit("CS Issues")} status={bugs.external ? "act" : bugs.open > 10 ? "watch" : "good"} big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, minHeight: 0 }}>
             <div className="fill" style={{ justifyContent: "space-evenly" }}>
               {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], ["Open issues", `${bugs.external} from customers`, String(cs.open), undefined],
                  ["Defect escape rate", "last 90 days", pct(cs.escape_pct), tone(cs.escape_pct == null ? null : 100 - cs.escape_pct, 90, 75)],
@@ -91,7 +91,7 @@ export default function ExecPulse() {
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
               <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Created vs resolved, 3 months</div>
               <div role="img" aria-label={`Created vs resolved: ${cs.trend.map((t) => `${t.month} ${t.created} created, ${t.resolved} resolved`).join("; ")}`}
-                style={{ flex: 1, minHeight: 90, display: "flex", alignItems: "stretch", gap: 12, paddingTop: 6 }}>
+                style={{ flex: 1, minHeight: 110, display: "flex", alignItems: "stretch", gap: 12, paddingTop: 6 }}>
                 {cs.trend.map((t) => (
                   <div key={t.month} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <div style={{ flex: 1, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 3 }}>
@@ -106,7 +106,7 @@ export default function ExecPulse() {
             </div>
           </div>
         </Card>
-        <Card className="ex6" title="AI usage" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+        <Card className="ex8" title="AI usage" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
             {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
