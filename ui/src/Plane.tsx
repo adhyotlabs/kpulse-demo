@@ -17,8 +17,8 @@ export function usePlane(): string {
 }
 
 /** A ticket key that opens the ticket in Plane (plain bold text until Plane's address is known). */
-export function TicketKey({ k, plane }: { k: string; plane: string }) {
-  return plane ? <a href={planUrl(plane, k)} target="_blank" rel="noopener noreferrer" title={`Open ${k} in Plane`}><b>{k} ↗</b></a> : <b>{k}</b>;
+export function TicketKey({ k, plane, arrow = true }: { k: string; plane: string; arrow?: boolean }) {
+  return plane ? <a href={planUrl(plane, k)} target="_blank" rel="noopener noreferrer" title={`Open ${k} in Plane`}><b>{k}{arrow ? " ↗" : ""}</b></a> : <b>{k}</b>;
 }
 
 /** Turns ticket keys written in free text (CORE-41) into links; returns React nodes. */

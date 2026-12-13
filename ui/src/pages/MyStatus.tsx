@@ -126,10 +126,10 @@ function Card({ title, n, sub, children, blank = false, span = false, footer }: 
     </section>);
 }
 const Row = ({ left, sub, right }: { left: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) => (
-  <div className="prow" style={{ whiteSpace: "nowrap" }}>
+  <div className="prow" style={{ whiteSpace: "nowrap", padding: "3px 0" }}>
     <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: 8, overflow: "hidden" }}>
-      <div style={{ fontSize: 15, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{left}</div>
-      {sub && <div className="k" style={{ fontSize: 13, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>}
+      <div style={{ fontSize: 14, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{left}</div>
+      {sub && <div className="k" style={{ fontSize: 12, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>}
     </div>{right}</div>);
 const Pill = ({ s }: { s: string }) => <span className={`pill ${statusClass(s)}`}><Glyph k={s} size={12} /> {statusLabel(s)}</span>;
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="empty" style={{ margin: "4px 0 0" }}>{children}</p>;
@@ -137,14 +137,14 @@ const ciMark = (ci: string | null) => ci === "success" ? <span className="ci ok"
 
 function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onChange }: { onChange: () => void; w: Work; name: (u?: string | null) => string; plane: string; onOpen: (item: string) => void; who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
   const here = useLocation().pathname;
-  const tk = (t: Tk) => <><TicketKey k={t.key} plane={plane} /> {t.title}</>;
+  const tk = (t: Tk) => <><TicketKey k={t.key} plane={plane} arrow={false} /> {t.title}</>;
   const meta = (t: Tk) => `${t.type} · ${t.priority ?? "no priority"}`;
   return (
     <div className="widgets three">
       <Card title="Initiatives" n={w.initiatives.length}>
         {w.initiatives.length === 0 ? <Empty>Not involved in any open initiative.</Empty> : w.initiatives.map((i) => (
-          <Row key={i.key} left={<><GoLink className="lnk" style={{ fontSize: 15 }} title={i.text} href={itemHref(here, `initiative/${i.key}`)} onGo={() => onOpen(`initiative/${i.key}`)}>{i.short}</GoLink>
-            {i.plan_key && <a className="plane" href={planUrl(plane, i.plan_key)} target="_blank" rel="noopener noreferrer" title="Open in Plane" aria-label="Open in Plane">↗</a>}</>}
+          <Row key={i.key} left={<><GoLink className="lnk" style={{ fontSize: 14 }} title={i.text} href={itemHref(here, `initiative/${i.key}`)} onGo={() => onOpen(`initiative/${i.key}`)}>{i.short}</GoLink>
+            </>}
             sub={`Theme-${i.theme_no ?? "?"} · ${i.why.join(" · ")}`} right={i.status ? <Pill s={i.status} /> : <span className="pill idle">Planned</span>} />))}
       </Card>
       <Card title="Needs attention" n={w.checks.length + w.attention.length}>
@@ -163,13 +163,13 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
           <div className="row" style={{ gap: 10, flexWrap: "nowrap", alignItems: "baseline" }}>
             <div className="v" style={{ fontSize: 34 }}>{w.ci.pass_pct == null ? "—" : `${w.ci.pass_pct}%`}</div><div className="k">pass rate</div>
           </div>
-          <div className="k" style={{ fontSize: 13, margin: "2px 0 6px" }}>{w.ci.passed} passed · {w.ci.failed} failed · {w.ci.running} running</div>
+          <div className="k" style={{ fontSize: 12, margin: "0 0 3px" }}>{w.ci.passed} passed · {w.ci.failed} failed · {w.ci.running} running</div>
           <div className="row" style={{ marginBottom: 4 }}>
             <span className="wbar"><span className="wfill" style={{ width: "100%" }}>
               {w.ci.passed > 0 && <span style={{ flex: w.ci.passed, background: "#2E7D5B" }} />}{w.ci.failed > 0 && <span style={{ flex: w.ci.failed, background: "#B42318" }} />}{w.ci.running > 0 && <span style={{ flex: w.ci.running, background: "#9A9A9A" }} />}
             </span></span>
           </div>
-          {w.ci.runs.map((r) => <Row key={`${r.repo}#${r.number}`} left={<a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number} ↗</b></a>} sub={r.title}
+          {w.ci.runs.map((r) => <Row key={`${r.repo}#${r.number}`} left={<a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a>} sub={r.title}
             right={<span className={`ci ${r.ci === "success" ? "ok" : r.ci === "failure" || r.ci === "error" ? "bad" : ""}`}>{r.ci === "success" ? "Passed" : r.ci === "failure" || r.ci === "error" ? "Failed" : "Running"}</span>} />)}
         </>}
       </Card>
@@ -179,18 +179,18 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
           <div className="row" style={{ gap: 10, flexWrap: "nowrap", alignItems: "baseline" }}>
             <div className="v" style={{ fontSize: 34 }}>{w.automation.pass_pct == null ? "—" : `${w.automation.pass_pct}%`}</div><div className="k">pass rate</div>
           </div>
-          <div className="k" style={{ fontSize: 13, margin: "2px 0 8px" }}>{w.automation.passed} passed · {w.automation.failed} failed · {w.automation.skipped} skipped</div>
+          <div className="k" style={{ fontSize: 12, margin: "0 0 4px" }}>{w.automation.passed} passed · {w.automation.failed} failed · {w.automation.skipped} skipped</div>
           <ResultsPanel groups={w.automation.groups} initial="type" fit />
           {w.automation.failing.length > 0 && <div style={{ marginTop: 10 }}>
             <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>Failing now</div>
-            {w.automation.failing.map((f) => <div key={f.name} className="row" style={{ flexWrap: "nowrap", padding: "3px 0", borderTop: "1px solid var(--line-2)" }}><span style={{ flex: 1, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span><span className="k" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>{f.type && <Glyph k={f.type} size={13} />}{(f.type ?? "").toUpperCase()}</span></div>)}
+            {w.automation.failing.map((f) => <div key={f.name} className="row" style={{ flexWrap: "nowrap", padding: "1px 0", borderTop: "1px solid var(--line-2)" }}><span style={{ flex: 1, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span><span className="k" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>{f.type && <Glyph k={f.type} size={13} />}{(f.type ?? "").toUpperCase()}</span></div>)}
           </div>}
         </>}
       </Card>
       <Card title="PRs" n={w.prs.length}>
         {w.prs.length === 0 ? <Empty>No pull requests yet.</Empty> : w.prs.map((r) => (
-          <Row key={`${r.repo}#${r.number}`} left={<><a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number} ↗</b></a> {r.title}</>}
-            sub={<>{r.ticket && <><TicketKey k={r.ticket} plane={plane} /> · </>}{r.reviewers.length ? `reviewer ${r.reviewers.map((u) => name(u).split(" ")[0]).join(", ")}` : "no reviewer yet"}</>}
+          <Row key={`${r.repo}#${r.number}`} left={<><a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a> {r.title}</>}
+            sub={<>{r.ticket && <><TicketKey k={r.ticket} plane={plane} arrow={false} /> · </>}{r.reviewers.length ? `reviewer ${r.reviewers.map((u) => name(u).split(" ")[0]).join(", ")}` : "no reviewer yet"}</>}
             right={<><span className={`pill ${r.state === "open" ? "prog" : r.state === "merged" ? "done" : "idle"}`}>{r.state[0].toUpperCase() + r.state.slice(1)}</span>{ciMark(r.ci)}</>} />))}
       </Card>
       <Card title="Mattermost" sub="last 7 days">
@@ -246,7 +246,7 @@ function Messages({ chat, url }: { chat: Chat; url: string }) {
       <div className="k" style={{ fontSize: 12, letterSpacing: ".06em", margin: "10px 0 2px" }}>LATEST</div>
       {chat.latest.map((m) => (
         <div key={m.id} className="prow" style={{ display: "block" }}>
-          <div className="k" style={{ fontSize: 13 }}>#{m.channel} · {day(m.at)} {time(m.at)} <a href={`${url}/pl/${m.id}`} target="_blank" rel="noopener noreferrer" title="Open in Mattermost" aria-label="Open in Mattermost">↗</a></div>
+          <div className="k" style={{ fontSize: 13 }}>#{m.channel} · {day(m.at)} {time(m.at)}</div>
           <div style={{ fontSize: 14 }}>{m.text}</div>
         </div>))}
       <div className="k" style={{ fontSize: 12, marginTop: 8 }}>Counts and excerpts from the team channels, not an AI summary.</div>
