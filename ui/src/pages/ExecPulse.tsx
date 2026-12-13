@@ -24,13 +24,12 @@ const tone = (p: number | null, good: number, ok: number) => (p == null ? undefi
 // the widgets each KPI tile is made from: clicking a tile highlights them
 const BELONGS: Record<string, string[]> = { health: ["Automation", "CI runs", "Prod monitoring"], automation: ["Automation"], bugs: ["CS Issues"], ai: ["AI usage"], prod: ["Prod monitoring"] };
 type S = "good" | "watch" | "act";
-const STATUS: Record<S, [string, string]> = { good: ["On track", "ok"], watch: ["Watch", "risk"], act: ["Act", "off"] };
 const grade = (p: number | null, good: number, ok: number): S | undefined => (p == null ? undefined : p >= good ? "good" : p >= ok ? "watch" : "act");
 
 /** One card: title and a status pill, a big number with one line of meaning, then a picture that fills what is left. */
 const Card = ({ title, window, big, bigColor, line, className, lit, children }: { title: string; window: string; big: ReactNode; bigColor?: string; line: ReactNode; className: string; lit: boolean | null; children?: ReactNode }) => (
   <section className={`card excard ${className}`} aria-label={title} style={{ transition: "opacity .15s, box-shadow .15s", opacity: lit === false ? 0.45 : 1, boxShadow: lit ? `0 0 0 3px ${INDIGO}` : undefined }}>
-    <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}><b>{title}</b><span className="pill" title="Period of data shown">{window}</span></div>
+    <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}><b>{title}</b><span className="pill" title="Period of data shown" style={{ background: "#eceafb", color: "#4338ca" }}>{window}</span></div>
     <div><div className="v" style={{ color: bigColor, lineHeight: 1.1 }}>{big}</div><div className="k" style={{ fontSize: 13, marginTop: 2 }}>{line}</div></div>
     {children}
   </section>
