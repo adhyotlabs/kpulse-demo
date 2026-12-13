@@ -150,7 +150,7 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
       <Card title="Needs attention" n={w.checks.length + w.attention.length}>
         {w.checks.length + w.attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : <>
           {w.checks.map((c) => <Row key={c.kind + c.text} left={<WithGlyph k={c.kind === "service" ? "failed" : c.kind}>{c.text}</WithGlyph>} sub={c.detail} />)}
-          {w.attention.map((t) => <Row key={t.key} left={tk(t)} right={<span style={{ display: "inline-flex", gap: 4 }}>{t.reasons.slice(0, 2).map((r) => <span key={r} className="chipr">{r}</span>)}</span>} />)}</>}
+          {w.attention.map((t) => <Row key={t.key} left={tk(t)} right={<span style={{ display: "inline-flex", gap: 4 }}>{t.reasons.slice(0, 2).map((r) => <span key={r} className="chipr">{r.replace(/^No update for (\d+) days/, (_, n) => `${statusLabel(t.status)} · ${n}d`)}</span>)}</span>} />)}</>}
       </Card>
       <Card title="Blocked by" n={w.blocked.length}>
         {w.blocked.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blocked.map((t) => <BlockedRow key={t.key} t={t} tk={tk(t)} name={name} onChange={onChange} />)}
