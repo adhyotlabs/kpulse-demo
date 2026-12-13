@@ -16,26 +16,41 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const label = (by: keyof AutoGroups, k: string) => by === "team" ? teamName(k) : by === "type" && k.length <= 3 && k !== "llm" ? k.toUpperCase() : by === "type" && k === "llm" ? "LLM" : cap(k.replace(/-/g, " "));
 const tone = (p: number) => (p >= 95 ? GREEN : p >= 85 ? AMBER : RED);
 
-/** Cumulative tests automated per month, one small line chart each for Smoke and Regression (their sizes differ too much for one axis). */
+/** Cumulative tests automated per month as one stacked area chart (Regression underneath, Smoke on top); hover a month for the breakup. */
 function Trend({ m }: { m: Monthly }) {
-  const W = 360, H = 78, L = 8, R = 8, T = 8, B = 16;
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 400, H = 190, L = 34, R = 10, T = 10, B = 22, n = m.months.length;
   const lab = (s: string) => new Date(`${s}-01T00:00:00`).toLocaleString("en", { month: "short" });
+  const tot = m.months.map((_, i) => m.regression[i] + m.smoke[i]), top = Math.ceil(Math.max(...tot) / 100) * 100 || 1;
+  const x = (i: number) => L + ((W - L - R) * i) / (n - 1), y = (v: number) => T + (H - T - B) * (1 - v / top);
+  const line = (vs: number[]) => vs.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  const area = (hi: number[], lo: number[]) => `${line(hi)} ${[...lo.keys()].reverse().map((i) => `${x(i)},${y(lo[i])}`).join(" ")}`;
+  const zero = m.months.map(() => 0);
+  const h = hover;
   return (
-    <div>
-      {(["smoke", "regression"] as const).map((c) => {
-        const v = m[c], lo = Math.min(...v), hi = Math.max(...v), span = Math.max(1, hi - lo);
-        const x = (i: number) => L + ((W - L - R) * i) / (v.length - 1), y = (n: number) => T + (H - T - B) * (1 - (n - lo) / span);
-        const pts = v.map((n, i) => `${x(i)},${y(n)}`).join(" ");
-        return (
-          <div key={c} style={{ marginBottom: 6 }}>
-            <div className="row" style={{ flexWrap: "nowrap", gap: 6, fontSize: 13 }}><Glyph k={c} /><b>{cap(c)}</b><span className="k" style={{ marginLeft: "auto" }}>{v[0]} → <b style={{ color: "var(--ink)" }}>{v[v.length - 1]}</b> tests</span></div>
-            <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${cap(c)} tests automated, cumulative, by month: ${v.join(", ")}`}>
-              <polyline points={pts} fill="none" stroke={COLORS[c]} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
-              {v.map((n, i) => <g key={i}><circle cx={x(i)} cy={y(n)} r="3" fill={COLORS[c]}><title>{`${lab(m.months[i])}: ${n}`}</title></circle>
-                <text x={x(i)} y={H - 3} fontSize="10" textAnchor="middle" fill="#8A8178">{lab(m.months[i])}</text></g>)}
-            </svg>
-          </div>);
-      })}
+    <div style={{ position: "relative" }}>
+      <div className="row" style={{ gap: 14, fontSize: 12, marginBottom: 2 }}>
+        <span><i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: COLORS.regression, marginRight: 5 }} />Regression</span>
+        <span><i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: COLORS.smoke, marginRight: 5 }} />Smoke</span>
+        <span className="k" style={{ marginLeft: "auto" }}>{tot[0]} → <b style={{ color: "var(--ink)" }}>{tot[n - 1]}</b> tests</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Tests automated, cumulative, by month: ${m.months.map((s, i) => `${lab(s)} ${m.smoke[i]} smoke, ${m.regression[i]} regression`).join("; ")}`} onMouseLeave={() => setHover(null)}>
+        {[0, 0.5, 1].map((f) => <g key={f}><line x1={L} x2={W - R} y1={y(top * f)} y2={y(top * f)} stroke="#EAE4DC" /><text x={L - 5} y={y(top * f) + 3} fontSize="10" textAnchor="end" fill="#8A8178">{Math.round(top * f)}</text></g>)}
+        <polygon points={area(m.regression, zero)} fill={COLORS.regression} fillOpacity="0.28" />
+        <polyline points={line(m.regression)} fill="none" stroke={COLORS.regression} strokeWidth="2" strokeLinejoin="round" />
+        <polygon points={area(tot, m.regression)} fill={COLORS.smoke} fillOpacity="0.45" />
+        <polyline points={line(tot)} fill="none" stroke={COLORS.smoke} strokeWidth="2" strokeLinejoin="round" />
+        {h != null && <line x1={x(h)} x2={x(h)} y1={T} y2={H - B} stroke="#8A8178" strokeDasharray="3 3" />}
+        {m.months.map((s, i) => <g key={s}>
+          <circle cx={x(i)} cy={y(m.regression[i])} r={h === i ? 4.5 : 3} fill={COLORS.regression} /><circle cx={x(i)} cy={y(tot[i])} r={h === i ? 4.5 : 3} fill={COLORS.smoke} />
+          <text x={x(i)} y={H - 6} fontSize="10" textAnchor="middle" fill="#8A8178">{lab(s)}</text>
+          <rect x={x(i) - (W - L - R) / (n - 1) / 2} y={T} width={(W - L - R) / (n - 1)} height={H - T - B} fill="transparent" tabIndex={0} aria-label={`${lab(s)}: ${m.smoke[i]} smoke, ${m.regression[i]} regression`}
+            onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} /></g>)}
+      </svg>
+      {h != null && (
+        <div role="status" style={{ position: "absolute", top: 26, left: `${Math.min(62, Math.max(0, (100 * x(h)) / W - 14))}%`, background: "#2A2420", color: "#fff", borderRadius: 8, padding: "6px 10px", fontSize: 12, pointerEvents: "none", whiteSpace: "nowrap" }}>
+          <b>{lab(m.months[h])}</b><br />Smoke {m.smoke[h]}<br />Regression {m.regression[h]}<br />Total {tot[h]}
+        </div>)}
     </div>
   );
 }
@@ -48,7 +63,7 @@ export function ResultsPanel({ groups, initial = "type", fit = false, monthly }:
         <div className="row" style={{ marginBottom: 8, flexWrap: "nowrap" }}>
           <span className="k" style={{ fontSize: 12, fontWeight: 600 }}>{by === "month" ? "Tests automated, cumulative" : `Tests by ${BY.find(([k]) => k === by)![1].toLowerCase()}`}</span>
           <span className="seg" role="group" aria-label="Group tests by">
-            {([...BY, ...(monthly ? [["month", "Month"]] : [])] as [keyof AutoGroups | "month", string][]).map(([k, l]) => <button key={k} aria-pressed={by === k} aria-label={l} title={l} onClick={() => setBy(k)}><Ic n={ICON_OF[k]} /></button>)}
+            {([...(monthly ? [["month", "Month"]] : []), ...BY] as [keyof AutoGroups | "month", string][]).map(([k, l]) => <button key={k} aria-pressed={by === k} aria-label={l} title={l} onClick={() => setBy(k)}><Ic n={ICON_OF[k]} /></button>)}
           </span>
         </div>
         {by === "month" && monthly ? <Trend m={monthly} /> : (() => {
