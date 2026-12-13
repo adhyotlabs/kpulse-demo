@@ -95,15 +95,6 @@ export default function MyStatus() {
             {first(m.name)}{m.username === lead && <ManagerStar />}{m.username === ctxUser ? " (you)" : ""}</Link>))}
       </div>
 
-      {mine && data.is_new && (
-        <section className="card" style={{ background: "#2A2420", borderColor: "#2A2420", color: "#fff" }}>
-          <h2 className="display" style={{ fontSize: 22, margin: "0 0 6px" }}>Welcome to Kpal, {first(p.name)}. It's your day 1.</h2>
-          <p style={{ margin: 0, color: "#D8D0C6", fontSize: 15, lineHeight: 1.5 }}>
-            You're a {p.title} in <b style={{ color: "#fff" }}>{teamName(p.team)}</b>
-            {data.manager && <>. Your manager is <b style={{ color: "#fff" }}>{data.manager.name}</b></>}.
-            {data.sprint && <> This sprint's goal: {data.sprint.goal}.</>} Ask Playground anything you're unsure about.
-          </p>
-        </section>)}
       {!mine && (
         <div className="row" style={{ alignItems: "baseline" }}>
           <h2 style={{ margin: 0, fontSize: 20 }}>{p.name}</h2><span className="k">{p.title} · {teamName(p.team)}{data.manager ? ` · reports to ${data.manager.name}` : ""}</span>

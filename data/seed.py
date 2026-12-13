@@ -41,7 +41,7 @@ team_tickets = {t: [x for x in tickets if x["team"] == t] for t in ENG}
 SERVICES = ["service-vm-api", "service-vm-ui", "service-docs"]
 MIX = [("unit", 212), ("db", 46), ("api", 128), ("ui", 64), ("llm", 22)]
 FAIL = {"unit": 0.01, "db": 0.03, "api": 0.04, "ui": 0.08, "llm": 0.12}  # higher up the pyramid, flakier
-TEAM_INIT = {"CORE": ["core-import", "core-org", "core-assets"], "SCAN": ["scan-reliability"], "VULN": ["vuln-priority"], "WEB": ["web-reports", "core-import"]}
+TEAM_INIT = {"CORE": ["core-14", "core-org", "core-assets"], "SCAN": ["scan-reliability"], "VULN": ["vuln-priority"], "WEB": ["web-reports", "core-import"]}
 n = 0
 for typ, count in MIX:
     for i in range(count):
@@ -184,14 +184,14 @@ for who, text, by, done, d in [
 # Kunal's board (the demo user): sprint 16 tickets in the 1.4.1 initiatives, PRs with CI results
 con.execute("delete from records where source='plane' and key between 'CORE-201' and 'CORE-209' and length(key)=8")
 con.execute("delete from records where source='gitea' and kind='pr' and json_extract(data,'$.author')='kunal-deshpande'")
-con.execute("update records set data=json_set(data,'$.sprint','S16','$.epic','core-import','$.release','1.4.1') where source='plane' and key='CORE-130'")
+con.execute("update records set data=json_set(data,'$.sprint','S16','$.epic','core-14','$.release','1.4.1') where source='plane' and key='CORE-130'")
 KT = [("CORE-201", "Kestrel: duplicate assets after CSV import", "Bug", "in_progress", "core-assets", "urgent", 5, "2026-12-06T16:20:00"),
-      ("CORE-202", "CSV import: batch the asset inserts", "Task", "in_review", "core-import", "high", 3, "2026-12-07T09:40:00"),
+      ("CORE-202", "CSV import: batch the asset inserts", "Task", "in_review", "core-14", "high", 3, "2026-12-07T09:40:00"),
       ("CORE-203", "Assets table: add a 'last seen' column", "Task", "in_progress", "core-assets", "medium", 2, "2026-12-05T14:05:00"),
-      ("CORE-204", "API rate limits: per-key limit config", "Task", "todo", "core-ratelimits", "medium", 5, "2026-12-03T11:00:00"),
-      ("CORE-205", "Import: validate headers before parsing", "Task", "in_qa", "core-import", "medium", 2, "2026-12-07T08:15:00"),
-      ("CORE-206", "Tests: import: duplicate rows are merged", "Task", "done", "core-import", "medium", 1, "2026-12-04T17:30:00"),
-      ("CORE-207", "Docs: describe the CSV format", "Task", "done", "core-import", "low", 1, "2026-12-02T10:10:00")]
+      ("CORE-204", "API rate limits: per-key limit config", "Task", "todo", "core-14", "medium", 5, "2026-12-03T11:00:00"),
+      ("CORE-205", "Import: validate headers before parsing", "Task", "in_qa", "core-14", "medium", 2, "2026-12-07T08:15:00"),
+      ("CORE-206", "Tests: import: duplicate rows are merged", "Task", "done", "core-14", "medium", 1, "2026-12-04T17:30:00"),
+      ("CORE-207", "Docs: describe the CSV format", "Task", "done", "core-14", "low", 1, "2026-12-02T10:10:00")]
 for key, title, typ, status, epic, prio, est, upd in KT:
     put("plane", "ticket", key, {"key": key, "team": "CORE", "title": title, "status": status, "assignee": "kunal-deshpande", "sprint": "S16", "epic": epic, "release": "1.4.1", "priority": prio,
         "updated": upd, "labels": ["bug"] if typ == "Bug" else ["chore"], "type": typ, "in_plane": None, "created": "2026-11-30T09:00:00", "estimate": est, "demo_seed": 1})
@@ -200,6 +200,19 @@ KP = [(111, "CORE-206", "Tests: import: duplicate rows are merged", "merged", "s
       (115, "CORE-207", "Docs: describe the CSV format", "merged", "success", "2026-12-02T10:20:00Z")]
 for n, tk, title, state, ci, upd in KP:
     put("gitea", "pr", f"service-vm-api#{n}", {"repo": "service-vm-api", "number": n, "title": f"{tk}: {title}", "state": state, "author": "kunal-deshpande", "reviewers": ["anand-rao", "uday-bhosale"][: 1 + n % 2], "ticket": tk, "ci": ci, "updated": upd})
+
+con.execute("update records set data=json_set(data,'$.epics',json('[\"core-assets\"]')) where source='planning' and kind='initiative' and key='2026-Q4-1-2'")  # the Kestrel initiative's work lives in the assets epic
+# Anand's board is as full as Kunal's: more sprint 16 tickets, his PRs with CI results
+con.execute("delete from records where source='plane' and key between 'CORE-210' and 'CORE-219' and length(key)=8")
+con.execute("update records set data=json_set(data,'$.sprint','S16','$.epic','core-14') where source='plane' and key in ('CORE-121','CORE-132')")
+AT = [("CORE-210", "Review: batch insert design for CSV import", "Task", "in_review", "high", "2026-12-07T10:05:00"), ("CORE-211", "1.4.1 release checklist", "Task", "in_progress", "medium", "2026-12-06T15:00:00"),
+      ("CORE-212", "Plan: API rate-limit rollout", "Task", "todo", "medium", "2026-12-04T09:30:00")]
+for key, title, typ, status, prio, upd in AT:
+    put("plane", "ticket", key, {"key": key, "team": "CORE", "title": title, "status": status, "assignee": "anand-rao", "sprint": "S16", "epic": "core-14", "release": "1.4.1", "priority": prio,
+        "updated": upd, "labels": ["chore"], "type": typ, "in_plane": None, "created": "2026-11-30T09:00:00", "estimate": 2, "demo_seed": 1})
+con.execute("update records set data=json_set(data,'$.ci','success') where source='gitea' and key in ('service-vm-api#107','service-vm-api#110')")
+for n, tk, title, state, ci, upd in [(116, "CORE-211", "1.4.1: bump version and changelog", "open", "success", "2026-12-06T15:10:00Z"), (117, "CORE-210", "Design note: batch inserts", "open", "failure", "2026-12-07T10:10:00Z")]:
+    put("gitea", "pr", f"service-vm-api#{n}", {"repo": "service-vm-api", "number": n, "title": f"{tk}: {title}", "state": state, "author": "anand-rao", "reviewers": ["kunal-deshpande"], "ticket": tk, "ci": ci, "updated": upd})
 
 # Mattermost: chat is "connected" and every engineer has a week of messages; Blocked by: the blocked tickets say what blocks them
 RC = random.Random(13)
