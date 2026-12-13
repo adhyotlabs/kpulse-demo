@@ -1,3 +1,4 @@
+import { Ic } from "../GroupIcons";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Icons";
 import { Page, useMe, useViewAs } from "../Shell";
@@ -80,6 +81,12 @@ export default function Playground() {
                 <span className="pgi-w">{i.why.join(" · ")}{i.status ? <span className={`dot ${statusClass(i.status)}`} title={statusLabel(i.status)} /> : null}</span>
               </button>))}
           </>}
+          <div className="pglabel">CONTEXT SOURCES</div>
+          {[["repo", "GitHub repos", "7 repos ingested"], ["type", "Product docs", "24 pages ingested"], ["service", "API explorer", "38 endpoints ingested"]].map(([ic, name, note]) => (
+            <div key={name} className="pgi" title={`${name} are ingested into KPulse and used as context for your initiatives`} style={{ cursor: "default", display: "flex", gap: 10, alignItems: "center" }}>
+              <span style={{ color: "var(--muted)", display: "inline-flex" }}><Ic n={ic as any} /></span>
+              <span style={{ minWidth: 0 }}><span className="pgi-t">{name}</span><span className="pgi-w">{note}<span className="dot ok" title="Up to date" /></span></span>
+            </div>))}
           {(convs?.mine.length ?? 0) > 0 && <div className="pglabel">RECENTS</div>}
           {(convs?.mine ?? []).map((c) => <button key={c.id} className="conv" aria-current={c.id === id} onClick={() => open(c, false)}>{c.title}</button>)}
           {(convs?.shared.length ?? 0) > 0 && <div className="pglabel">SHARED BY YOUR TEAM</div>}

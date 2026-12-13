@@ -266,7 +266,7 @@ pre.log { margin: 0; padding: 12px 14px; background: var(--navy); color: #EAE4DC
 /* Playground, laid out like Claude (KPulse-Playground sketch) */
 .content.wide:has(> .pg) { padding: 0; gap: 0; max-width: none; }
 .pg { display: flex; align-items: flex-start; width: 100%; min-height: calc(100vh - 64px); }
-.pgside { flex: none; width: 270px; align-self: stretch; background: #F4F0EA; border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
+.pgside { flex: none; width: 270px; align-self: stretch; background: var(--page); border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
 .pgnew { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; border: 1px solid #DDD5CA; background: #fff; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer; margin-bottom: 4px; }
 .pgnew span { font-size: 18px; line-height: 1; }
 .pglabel { font-size: 12px; letter-spacing: .08em; color: #A39A90; padding: 14px 10px 4px; }
@@ -288,7 +288,7 @@ pre.log { margin: 0; padding: 12px 14px; background: var(--navy); color: #EAE4DC
 .atext { font-family: var(--font-display); font-variation-settings: 'opsz' 14; font-size: 17.5px; line-height: 1.65; white-space: pre-wrap; }
 .thinking { color: var(--muted); } .thinking svg { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
-.pgcomposer { position: sticky; bottom: 0; background: linear-gradient(rgba(255, 255, 255, 0), #fff 28%); padding: 22px 0 14px; }
+.pgcomposer { position: sticky; bottom: 0; background: linear-gradient(rgba(251, 249, 246, 0), var(--page) 28%); padding: 22px 0 14px; }
 .pgcol.wide { max-width: 960px; flex: none; }  /* the composer is wider than the conversation, like Claude */
 .composer { display: flex; align-items: flex-end; gap: 12px; border: 1px solid #DDD5CA; border-radius: 20px; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .07); padding: 10px 12px 10px 18px; }
 .composer:focus-within { border-color: var(--ink); }
