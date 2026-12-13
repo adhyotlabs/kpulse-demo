@@ -18,11 +18,23 @@ def teams_under(people: list[dict], director: str = "", em: str = "", team: str 
             for t in e["teams"] if not team or t == team}
 
 
-def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], okr_counts: dict, open_statuses, today: date,
-               teams: set[str] | None = None) -> dict:
+def okr_risks(inits: list[dict], quarters: list[dict], today: date) -> list[dict]:
+    """This quarter's objectives that are off track or at risk, worst first."""
+    q = views.current_quarter(quarters, today)
+    rows = [i for i in inits if q and i["quarter"] == q["key"] and i.get("status") in ("off_track", "at_risk")]
+    return [{"short": i.get("short") or i["text"], "status": i["status"]} for i in sorted(rows, key=lambda i: i["status"] != "off_track")]
+
+
+def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], base: dict, open_statuses, today: date,
+               teams: set[str] | None = None, risks: list[dict] = ()) -> dict:
+    okr_counts = base.get("okr_counts", {})
+    release_of = min((t["release"] for t in tickets if t.get("release") and t["status"] in open_statuses), default=None, key=lambda v: [int(x) for x in v.split(".")])
     team_of = {p["username"]: p.get("team") for p in people}
     mine = lambda t: teams is None or t in teams  # noqa: E731
     tickets = [t for t in tickets if mine(t.get("team"))]
+    rel = [t for t in tickets if release_of and t.get("release") == release_of]
+    release = {"release": release_of, "total": len(rel), "done": sum(t["status"] == "done" for t in rel), "open": sum(t["status"] in open_statuses for t in rel),
+               "blocked": sum(t["status"] == "blocked" for t in rel)}
     since = (today - timedelta(days=30)).isoformat()
 
     # bugs: external = a customer reported it (label customer:<name>); escape rate = share of the last 90 days' bugs that were external
@@ -60,6 +72,7 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     all_runs = sorted((r for j in jobs for r in j["runs"]), key=lambda r: r["at"])
     ci = {"runs": len(all_runs), "green_pct": rate(sum(r["result"] == "success" for r in all_runs), len(all_runs)),
           "by_job": [{"name": f"{j['repo']} · {j['name']}", "runs": len(j["runs"]), "green_pct": rate(sum(r["result"] == "success" for r in j["runs"]), len(j["runs"]))} for j in jobs],
+          "weakest": min(({"name": j["name"], "repo": j["repo"], "green_pct": rate(sum(r["result"] == "success" for r in j["runs"]), len(j["runs"]))} for j in jobs), key=lambda j: j["green_pct"], default=None),
           "latest": [r["result"] for r in all_runs[-24:]], "deploys": auto["kpi"]["deploys"], "deploy_green_pct": auto["kpi"]["green_pct"]}
 
     # prod monitoring
@@ -73,7 +86,34 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
              ("OKRs on track", rate(okr_counts.get("done", 0) + okr_counts.get("on_track", 0), okr_total))]
     known = [v for _, v in parts if v is not None]
     health = {"score": round(sum(known) / len(known)) if known else None, "parts": [{"label": k, "pct": v} for k, v in parts]}
-    return {"health": health, "bugs": bugs_out, "ai": ai, "automation": automation, "ci": ci, "prod": prod}
+    out = {"health": health, "bugs": bugs_out, "ai": ai, "automation": automation, "ci": ci, "prod": prod, "release": release, "okr_risks": list(risks)[:3]}
+    return {**out, "attention": attention(out, okr_counts, base.get("mrr") or {})}
+
+
+def attention(x: dict, okr_counts: dict, mrr: dict) -> list[dict]:
+    """What a VP should look at first: at most four plain sentences, red before amber."""
+    k = lambda n: f"${n / 1000:.1f}k"  # noqa: E731
+    items = []
+    if x["bugs"]["external"]:
+        teams = ", ".join(t["team"] for t in x["bugs"]["by_team"] if t["external"])
+        items.append(("red", "Quality", f"{x['bugs']['external']} customer-reported bug{'s' if x['bugs']['external'] > 1 else ''} still open ({teams})", "/dashboards"))
+    off, total = okr_counts.get("off_track", 0), sum(okr_counts.values())
+    if off:
+        items.append(("red" if off >= 3 else "amber", "Plan", f"{off} of {total} OKRs are off track: " + "; ".join(r["short"] for r in x["okr_risks"] if r["status"] == "off_track")[:90], "/initiatives"))
+    bad = [s for s in x["prod"]["services"] if s["status"] != "up"]
+    if bad:
+        items.append(("amber", "Prod", f"{bad[0]['service']} is {bad[0]['status']}: {bad[0]['uptime_30d']}% uptime, {bad[0]['incidents_30d']} incidents in 30 days", ""))
+    w = x["ci"]["weakest"]
+    if w and w["green_pct"] is not None and w["green_pct"] < 60:
+        items.append(("amber", "CI", f"{w['repo']} {w['name']} is green in only {w['green_pct']}% of runs", "/automation"))
+    if x["release"]["blocked"]:
+        items.append(("amber", "Release", f"{x['release']['blocked']} tickets are blocked on {x['release']['release']}", "/initiatives"))
+    pp = x["automation"]["pass_pct"]
+    if pp is not None and pp < 90:
+        items.append(("amber", "Quality", f"Test pass rate is {pp}%, under the 90% line", "/automation"))
+    if mrr.get("goal") and mrr.get("value") and mrr["goal"] > mrr["value"]:
+        items.append(("amber", "Revenue", f"MRR is {k(mrr['goal'] - mrr['value'])} short of the {k(mrr['goal'])} goal", "/dashboards"))
+    return [{"level": l, "area": a, "text": t, "href": h} for l, a, t, h in sorted(items, key=lambda i: i[0] != "red")[:4]]
 
 
 def cloud_costs(rows: list[dict], today: date) -> dict:

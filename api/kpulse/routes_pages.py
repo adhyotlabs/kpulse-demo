@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from kpulse import views
 from kpulse.agent_usage import agent_usage
-from kpulse.exec_extra import cloud_costs, exec_extra, teams_under
+from kpulse.exec_extra import cloud_costs, exec_extra, okr_risks, teams_under
 from kpulse.work_queue import with_waves
 from kpulse.config import settings
 from kpulse.auth import User, current_user
@@ -154,5 +154,6 @@ def exec_pulse(director: str = "", em: str = "", team: str = "", session: Sessio
                            records(session, "planning", "initiative"), records(session, "planning", "quarter"),
                            records(session, "plane", "ticket"), records(session, "gitea", "commit"), today())
     extra = exec_extra(automation_of(session, director, em, team), records(session, "plane", "ticket"), people, records(session, "agentusage", "usage"),
-                       records(session, "monitoring", "service"), out["okr_counts"], views.OPEN, today(), teams_under(people, director, em, team))
+                       records(session, "monitoring", "service"), out, views.OPEN, today(), teams_under(people, director, em, team),
+                       okr_risks(records(session, "planning", "initiative"), records(session, "planning", "quarter"), today()))
     return {**out, **extra, "org": views.org_tree(people), "synced_at": synced_at(session, "finance", "people", "customers", "planning", "plane", "gitea")}
