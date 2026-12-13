@@ -87,7 +87,7 @@ export default function ExecPulse() {
         <Tile on={tile === "prod"} onClick={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex4" title="CS Issues" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${k.open} open`} line={ext ? "customer-reported bugs, incidents and escalations" : "bugs found by our own teams, and incidents"}>
+        <Card className="ex4 exr1" title="CS Issues" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${k.open} open`} line={ext ? "customer-reported bugs, incidents and escalations" : "bugs found by our own teams, and incidents"}>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, minHeight: 0 }}>
             <div className="fill" style={{ justifyContent: "space-evenly" }}>
               {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], [ext ? "Open customer bugs" : "Open internal bugs", ext ? "reported by customers" : "found internally", String(k.open), undefined],
@@ -117,7 +117,7 @@ export default function ExecPulse() {
             </div>
           </div>
         </Card>
-        <Card className="ex4" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${ci.runs} runs`} line={ci.runs ? `${ci.deploys} staging deploys, ${pct(ci.deploy_green_pct)} green, last 30 days` : "last 30 days"}>
+        <Card className="ex4 exr1" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${ci.runs} runs`} line={ci.runs ? `${ci.deploys} staging deploys, ${pct(ci.deploy_green_pct)} green, last 30 days` : "last 30 days"}>
           {!ci.runs ? <div className="k" style={{ padding: "24px 0" }}>No CI jobs belong to the teams selected.</div> : (
           <div className="fill" style={{ justifyContent: "flex-start", gap: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
@@ -142,7 +142,7 @@ export default function ExecPulse() {
           </div>
           )}
 </Card>
-        <Card className="ex4" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={prod.services.length ? `${prod.services.length - bad} of ${prod.services.length} healthy` : "No services"}
+        <Card className="ex4 exr1" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={prod.services.length ? `${prod.services.length - bad} of ${prod.services.length} healthy` : "No services"}
           line={prod.services.length ? `${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} {prod.incidents === 1 ? "incident" : "incidents"}, last 30 days` : "none owned by the teams selected"}>
           {prod.summary && (() => {
             const m = prod.summary, w = m.alerts_weekly, last = w[w.length - 1] ?? 0, before = w[w.length - 2], maxW = Math.max(1, ...w);
@@ -170,10 +170,10 @@ export default function ExecPulse() {
               </div>))}
           </div>
         </Card>
-        <Card className="ex8" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests in the latest nightly run, split by type, category, initiative and team`}>
+        <Card className="ex8 exr2" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests in the latest nightly run, split by type, category, initiative and team`}>
           <ExecAutomation pyramid={au.pyramid} groups={au.groups} />
         </Card>
-        <Card className="ex4" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+        <Card className="ex4 exr2" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
             {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}

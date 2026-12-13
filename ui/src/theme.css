@@ -473,3 +473,6 @@ button.lchip { cursor: pointer; }
 
 .bignum { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; display: block; }
 .bignum:hover { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 6px; }
+
+/* widgets keep their size whatever the filter leaves in them: they scroll instead */
+@media (min-width: 1281px) { .exr1 { height: 475px; } .exr2 { height: 540px; } .excard { overflow-y: auto; } }
