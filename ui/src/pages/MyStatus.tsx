@@ -122,7 +122,7 @@ const Row = ({ left, sub, right }: { left: React.ReactNode; sub?: React.ReactNod
       <div style={{ fontSize: 14, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{left}</div>
       {sub && <div className="k" style={{ fontSize: 12, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>}
     </div>{right}</div>);
-const Pill = ({ s }: { s: string }) => <span className={`pill ${statusClass(s)}`}><Glyph k={s} size={12} /> {statusLabel(s)}</span>;
+const Pill = ({ s }: { s: string }) => <span className={`pill sm ${statusClass(s)}`}><Glyph k={s} size={11} /> {statusLabel(s)}</span>;
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="empty" style={{ margin: "4px 0 0" }}>{children}</p>;
 const ciMark = (ci: string | null) => ci === "success" ? <span className="ci ok">✓ CI</span> : ci === "failure" || ci === "error" ? <span className="ci bad">✗ CI</span> : ci ? <span className="ci">… CI</span> : null;
 
@@ -147,7 +147,7 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
         {w.blocked.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blocked.map((t) => <BlockedRow key={t.key} t={t} tk={tk(t)} name={name} plane={plane} onChange={onChange} />)}
       </Card>
       <Card title="Sprint tickets" n={w.sprint_tickets.length} sub={w.sprint?.name}>
-        {w.sprint_tickets.length === 0 ? <Empty>No tickets in this sprint.</Empty> : w.sprint_tickets.map((t) => <Row key={t.key} left={tk(t)} sub={meta(t)} right={<Pill s={t.status} />} />)}
+        {w.sprint_tickets.length === 0 ? <Empty>No tickets in this sprint.</Empty> : w.sprint_tickets.slice(0, 5).map((t) => <Row key={t.key} left={tk(t)} sub={meta(t)} right={<Pill s={t.status} />} />)}
       </Card>
       <Card title="CI runs" n={w.ci.total ? `${w.ci.total} on their PRs` : undefined}>
         {w.ci.total === 0 ? <Empty>No CI results on their PRs yet.</Empty> : <>
@@ -160,7 +160,7 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
               {w.ci.passed > 0 && <span style={{ flex: w.ci.passed, background: "#2E7D5B" }} />}{w.ci.failed > 0 && <span style={{ flex: w.ci.failed, background: "#B42318" }} />}{w.ci.running > 0 && <span style={{ flex: w.ci.running, background: "#9A9A9A" }} />}
             </span></span>
           </div>
-          {w.ci.runs.map((r) => <Row key={`${r.repo}#${r.number}`} left={<a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a>} sub={r.title}
+          {w.ci.runs.slice(0, 3).map((r) => <Row key={`${r.repo}#${r.number}`} left={<a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a>} sub={r.title}
             right={<span className={`ci ${r.ci === "success" ? "ok" : r.ci === "failure" || r.ci === "error" ? "bad" : ""}`}>{r.ci === "success" ? "Passed" : r.ci === "failure" || r.ci === "error" ? "Failed" : "Running"}</span>} />)}
         </>}
       </Card>

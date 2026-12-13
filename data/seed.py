@@ -187,8 +187,8 @@ con.execute("delete from records where source='gitea' and kind='pr' and json_ext
 con.execute("update records set data=json_set(data,'$.sprint','S16','$.epic','core-14','$.release','1.4.1') where source='plane' and key='CORE-130'")
 KT = [("CORE-201", "Kestrel: duplicate assets after CSV import", "Bug", "in_progress", "core-assets", "urgent", 5, "2026-12-06T16:20:00"),
       ("CORE-202", "CSV import: batch the asset inserts", "Task", "in_review", "core-14", "high", 3, "2026-12-07T09:40:00"),
-      ("CORE-203", "Assets table: add a 'last seen' column", "Task", "in_progress", "core-assets", "medium", 2, "2026-12-05T14:05:00"),
-      ("CORE-204", "API rate limits: per-key limit config", "Task", "todo", "core-14", "medium", 5, "2026-12-03T11:00:00"),
+      ("CORE-203", "Assets table: add a 'last seen' column", "Task", "in_progress", "core-assets", "medium", 2, "2026-11-27T14:05:00"),
+      ("CORE-204", "API rate limits: per-key limit config", "Task", "todo", "core-14", "medium", 5, "2026-11-25T11:00:00"),
       ("CORE-205", "Import: validate headers before parsing", "Task", "in_qa", "core-14", "medium", 2, "2026-12-07T08:15:00"),
       ("CORE-206", "Tests: import: duplicate rows are merged", "Task", "done", "core-14", "medium", 1, "2026-12-04T17:30:00"),
       ("CORE-207", "Docs: describe the CSV format", "Task", "done", "core-14", "low", 1, "2026-12-02T10:10:00")]
