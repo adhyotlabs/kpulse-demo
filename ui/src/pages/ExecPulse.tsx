@@ -14,7 +14,7 @@ export type Data = {
   cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; customers: { customer: string; open: number }[]; kinds: Record<"external" | "internal", { open: number; trend: { week: string; created: number; resolved: number }[] }> };
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
-  ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[]; by_person: { person: string; tokens: number }[] };
+  ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number; attributed: number }[]; by_model: { model: string; tokens: number; attributed: number }[]; attributed_pct: number | null; by_ticket: { ticket: string; title: string; tokens: number }[]; by_person: { person: string; tokens: number; attributed: number }[] };
   automation: { tests: number; pass_pct: number | null; last_run: string | null; groups: AutoGroups; monthly: Monthly; pyramid: { type: string; count: number; passed: number; failed: number }[] };
   ci: { runs: number; failed: number; deploy_green_pct: number | null; green_pct: number | null; by_job: { name: string; runs: number; failed: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
   prod: { summary: { sites: number; monitors: number; issues: number; alerts_weekly: number[] } | null; uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
@@ -52,7 +52,7 @@ const Tile = ({ label, value, sub, color, title, on, onClick, onOpen }: { label:
 export default function ExecPulse() {
   const f = useOrgFilter();
   const [tile, setTile] = useState<string | null>(null);
-  const [aiBy, setAiBy] = useState<"team" | "ticket" | "person">("team");
+  const [aiBy, setAiBy] = useState<"team" | "ticket" | "person" | "model">("team");
   const [kind, setKind] = useState<"external" | "internal">("external");  // which bugs the bugs tile and the CS Issues widget show
   const [modal, setModal] = useState<string | null>(null);
   const pick = (id: string) => { setTile(id); setModal(id); };  // the number: open the modal (and keep the widgets lit behind it)
@@ -81,7 +81,7 @@ export default function ExecPulse() {
           <button className="v bignum" title="Click for the numbers behind this" onClick={(e) => { e.stopPropagation(); pick("bugs"); }} style={{ color: ext && k.open ? RED : undefined }}>{k.open}</button>
           <div className="k" style={{ fontSize: 13 }}>{cs.kinds.internal.open} internal · {cs.kinds.external.open} external, open</div>
         </div>
-        <Tile on={tile === "ai"} onClick={() => mark("ai")} onOpen={() => pick("ai")} label="AI-assisted commits" value={pct(ai.commit_pct)} sub="of commits, last 30 days" />
+        <Tile on={tile === "ai"} onClick={() => mark("ai")} onOpen={() => pick("ai")} label="AI attribution" value={pct(ai.commit_pct)} sub="of commits are attributed, last 30 days" />
         <Tile on={tile === "prod"} onClick={() => mark("prod")} onOpen={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
@@ -171,29 +171,31 @@ export default function ExecPulse() {
         <Card className="ex8 exr1" title="Automation" icon="automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests in the latest nightly run, split by type, category, initiative and team`}>
           <ExecAutomation pyramid={au.pyramid} groups={au.groups} monthly={au.monthly} />
         </Card>
-        <Card className="ex4 exr1" title="AI usage" icon="ai" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+        <Card className="ex4 exr1" title="AI usage" icon="ai" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-attributed`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
-            {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
+            {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? AMBER : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
           </div>
           {(() => {
-            const rows: { k: string; label: string; tokens: number }[] = aiBy === "team" ? ai.by_team.map((t) => ({ k: t.team, label: teamName(t.team), tokens: t.tokens }))
-              : aiBy === "ticket" ? ai.by_ticket.map((t) => ({ k: t.ticket, label: t.ticket, tokens: t.tokens })) : ai.by_person.map((t) => ({ k: t.person, label: t.person, tokens: t.tokens }));
+            const rows: { k: string; label: string; tokens: number; attr: number }[] = aiBy === "team" ? ai.by_team.map((t) => ({ k: t.team, label: teamName(t.team), tokens: t.tokens, attr: t.attributed }))
+              : aiBy === "ticket" ? ai.by_ticket.map((t) => ({ k: t.ticket, label: t.ticket, tokens: t.tokens, attr: t.tokens }))
+                : aiBy === "model" ? ai.by_model.map((t) => ({ k: t.model, label: t.model, tokens: t.tokens, attr: t.attributed })) : ai.by_person.map((t) => ({ k: t.person, label: t.person, tokens: t.tokens, attr: t.attributed }));
             const max = Math.max(1, ...rows.map((r) => r.tokens));
             return (<>
               <div className="row" style={{ flexWrap: "nowrap" }}>
                 <span className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens by {aiBy}</span>
                 <span className="seg" role="group" aria-label="Group AI usage by">
-                  {([["team", "Team", "team"], ["ticket", "Ticket", "type"], ["person", "Person", "person"]] as const).map(([id, l, ic]) => <button key={id} aria-pressed={aiBy === id} aria-label={l} title={`Group by ${l.toLowerCase()}`} onClick={() => setAiBy(id)}><Ic n={ic} /></button>)}
+                  {([["team", "Team", "team"], ["ticket", "Ticket", "type"], ["person", "Person", "person"], ["model", "Model", "service"]] as const).map(([id, l, ic]) => <button key={id} aria-pressed={aiBy === id} aria-label={l} title={`Group by ${l.toLowerCase()}`} onClick={() => setAiBy(id)}><Ic n={ic} /></button>)}
                 </span>
               </div>
               <div className="wscroll fixedrows" style={{ height: 5 * 34, flex: "none" }}>
                 {rows.map((r) => (
                   <div className="wrow" key={r.k} style={{ cursor: "default", height: 34 }}>
-                    <span className="wl rowmain" style={{ width: 110 }}>{r.label}</span><b className="wn" style={{ width: 44 }}>{tok(r.tokens)}</b>
-                    <span className="wbar" style={{ height: 8 }}><span className="wfill" style={{ width: `${(100 * r.tokens) / max}%` }}><span style={{ flex: 1, background: INDIGO }} /></span></span>
+                    <span className="wl rowmain" style={{ width: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.label}>{r.label}</span><b className="wn" style={{ width: 44 }}>{tok(r.tokens)}</b>
+                    <span className="wbar" style={{ height: 8 }}><span className="wfill" style={{ width: `${(100 * r.tokens) / max}%` }}>{r.attr > 0 && <span style={{ flex: r.attr, background: GREEN }} />}{r.tokens - r.attr > 0 && <span style={{ flex: r.tokens - r.attr, background: AMBER }} />}</span></span>
                   </div>))}
-              </div></>);
+              </div>
+              <div className="wlegend" aria-label="Bar colours show AI attribution"><span>Bars show AI attribution:</span><span><i style={{ background: GREEN }} />Attributed to a ticket</span><span><i style={{ background: AMBER }} />Not attributed</span></div></>);
           })()}
         </Card>
       </div>

@@ -40,8 +40,8 @@ export default function ExecModal({ id, data, onClose }: { id: string; data: Dat
       <h3 style={{ margin: "6px 0 0" }}>By team</h3>
       {byTeam(["Open bugs", "Customer-reported", "Bugs fixed, 60d"], (t) => [t.open_bugs, t.external ? <C v={t.external} c={RED} /> : "–", <C v={pc(t.fix_pct)} c={tone(t.fix_pct, 85, 70)} />])}
       {note(`${bugs.open} bugs open in all, defect escape rate ${pc(bugs.escape_pct)} over 60 days.`)}</>],
-    ai: [`AI-assisted commits ${pc(ai.commit_pct)}`, "Commits and AI tokens by team, last 30 days", <>
-      {byTeam(["Commits", "AI-assisted", "AI tokens"], (t) => [t.commits, pc(t.ai_commit_pct), t.tokens ? tok(t.tokens) : "–"])}
+    ai: [`AI attribution ${pc(ai.commit_pct)}`, "Commits and AI tokens by team, last 30 days", <>
+      {byTeam(["Commits", "AI-attributed", "AI tokens"], (t) => [t.commits, pc(t.ai_commit_pct), t.tokens ? tok(t.tokens) : "–"])}
       <h3 style={{ margin: "6px 0 0" }}>Top tickets by tokens</h3>
       <Table head={["Ticket", "Tokens"]} rows={ai.by_ticket.map((t) => [`${t.ticket}${t.title ? ` · ${t.title}` : ""}`, tok(t.tokens)])} /></>],
     prod: [`Prod uptime ${prod.uptime_pct ?? "–"}%`, `${prod.incidents} incidents in 30 days, by service`, 

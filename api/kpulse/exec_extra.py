@@ -100,9 +100,17 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     team_tok: Counter = Counter()
     tick_tok: Counter = Counter()
     person_tok: Counter = Counter()
+    model_tok: Counter = Counter()
+    attr: dict[str, Counter] = {k: Counter() for k in ("team", "person", "model")}  # tokens with accountability: the session is tied to a ticket
     for r in rows:
+        a = _tokens(r) if r.get("ticket") else 0
+        attr["team"][team_of.get(r.get("character")) or "Other"] += a
+        attr["person"][name_of.get(r.get("character")) or r.get("character") or "unknown"] += a
+        attr["model"][r.get("model") or "unknown"] += a
+        model_tok[r.get("model") or "unknown"] += _tokens(r)
         team_tok[team_of.get(r.get("character")) or "Other"] += _tokens(r)
-        tick_tok[r.get("ticket") or "unknown"] += _tokens(r)
+        if r.get("ticket"):
+            tick_tok[r["ticket"]] += _tokens(r)
         person_tok[name_of.get(r.get("character")) or r.get("character") or "unknown"] += _tokens(r)
     daily = Counter()
     for r in rows:
@@ -110,9 +118,11 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     by_day = [{"day": (today - timedelta(days=i)).isoformat(), "tokens": daily[(today - timedelta(days=i)).isoformat()]} for i in range(13, -1, -1)]
     title = {t["key"]: t["title"] for t in tickets}
     ai = {"tokens": sum(team_tok.values()), "sessions": len(rows), "commit_pct": rate(auto["commits"]["ai"], auto["commits"]["total"]),
-          "by_day": by_day, "by_team": [{"team": k, "tokens": v} for k, v in team_tok.most_common()],
+          "by_day": by_day, "by_team": [{"team": k, "tokens": v, "attributed": attr["team"][k]} for k, v in team_tok.most_common()],
           "by_ticket": [{"ticket": k, "title": title.get(k, ""), "tokens": v} for k, v in tick_tok.most_common(5)],
-          "by_person": [{"person": k, "tokens": v} for k, v in person_tok.most_common()]}
+          "by_person": [{"person": k, "tokens": v, "attributed": attr["person"][k]} for k, v in person_tok.most_common()],
+          "by_model": [{"model": k, "tokens": v, "attributed": attr["model"][k]} for k, v in model_tok.most_common()],
+          "attributed_pct": rate(sum(attr["team"].values()), sum(team_tok.values()))}
 
     # automation: the latest run, broken up by type (the pyramid), category, initiative and team; pass % is the run's
     last = auto["last"]

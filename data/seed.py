@@ -108,10 +108,12 @@ for i in range(120):
         "ai": R.random() < 0.4, "ticket": tk["key"], "title": tk["title"]})
 AI_TEAMS = ["CORE", "SCAN", "VULN", "WEB", "SRE"]
 AI_PEOPLE = {t: R.choice(devs[t]) for t in AI_TEAMS}  # one person per team runs the AI sessions: a short widget, still by team
+RM = random.Random(17)  # its own stream, so the main one is untouched
+BEDROCK = ["Claude Sonnet 4.5", "Claude Haiku 4.5", "Claude Opus 4.1", "Amazon Nova Pro", "Llama 3.3 70B", "Mistral Large 2"]
 for i in range(18):
     team = AI_TEAMS[i % 5] if i < 10 else R.choice(["CORE", "CORE", "SCAN", "VULN", "WEB", "SRE"])
     tk = R.choice(team_tickets[team])
-    put("agentusage", "usage", f"demo-{i}", {"at": iso(TODAY - timedelta(days=R.randint(0, 20)), R.randint(8, 22)), "character": AI_PEOPLE[team], "ticket": tk["key"], "pr": None,
+    put("agentusage", "usage", f"demo-{i}", {"at": iso(TODAY - timedelta(days=R.randint(0, 20)), R.randint(8, 22)), "character": AI_PEOPLE[team], "ticket": tk["key"] if RM.random() < 0.35 else None, "model": RM.choices(BEDROCK, weights=[40, 25, 10, 12, 8, 5])[0], "pr": None,
         "tokens": {"input_tokens": R.randint(40_000, 400_000), "output_tokens": R.randint(8_000, 90_000), "cache_creation_input_tokens": R.randint(0, 200_000)}, "session_pct": R.randint(5, 45), "week_pct": R.randint(10, 60)})
 
 # ---- bugs: a realistic flow (about 65-80 created a month across the teams, most resolved, a backlog that builds, ~11% reported by customers) ----
