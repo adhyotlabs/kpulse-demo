@@ -24,7 +24,7 @@ type Run = { repo: string; number: number; title: string; ci: string; ticket: st
 type Action = { id: number; person: string; text: string; created_by: string; done: boolean; created_at: string };
 type Chat = { connected: boolean; total: number; channels: { name: string; count: number }[]; latest: { channel: string; at: string; text: string; id: string }[] };
 type Blocker = { text: string; by: string; at: string };
-type Work = { chat: Chat; chat_url: string; initiatives: Init[]; sprint: { name: string } | null; sprint_tickets: Tk[]; attention: (Tk & { reasons: string[] })[]; checks: { kind: string; text: string; detail: string }[]; blocked: (Tk & { blocked_by: Blocker | null })[]; prs: PR[];
+type Work = { chat: Chat; chat_url: string; initiatives: Init[]; sprint: { name: string } | null; sprint_tickets: Tk[]; attention: (Tk & { reasons: string[] })[]; blockers: { key: string; title: string; assignee: string | null; status: string; age: number; blocks: string }[]; checks: { kind: string; text: string; detail: string }[]; blocked: (Tk & { blocked_by: Blocker | null })[]; prs: PR[];
   ci: { passed: number; failed: number; running: number; total: number; pass_pct: number | null; runs: Run[] }; plane: string; gitea: string;
   automation: { total: number; passed: number; failed: number; skipped: number; pass_pct: number | null; groups: AutoGroups; failing: { name: string; type: string | null }[] } };
 
@@ -102,8 +102,7 @@ export default function MyStatus() {
 
       {work.data ? <Widgets w={work.data} name={name} plane={plane} onOpen={openItem} who={target} owner={p.username} first={first(p.name)} teams={teams.data ?? []} viewer={viewAs ?? me?.username ?? ""} onChange={work.reload} /> : <Loading error={work.error} />}
 
-      {mine && <div className="cols"><UpdateForm team={data.team} onPosted={reload} posted={data.updates[0]} /><span /></div>}
-      {item && <WorkModal key={item} item={item} onClose={closeItem} onOpen={openItem} />}
+            {item && <WorkModal key={item} item={item} onClose={closeItem} onOpen={openItem} />}
     </Page>
   );
 }
@@ -143,8 +142,9 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
           {w.checks.map((c) => <Row key={c.kind + c.text} left={<WithGlyph k={c.kind === "service" ? "failed" : c.kind}>{c.text}</WithGlyph>} sub={c.detail} />)}
           {w.attention.map((t) => <Row key={t.key} left={tk(t)} right={<span style={{ display: "inline-flex", gap: 4 }}>{t.reasons.slice(0, 2).map((r) => <span key={r} className="chipr">{r.replace(/^No update for (\d+) days/, (_, n) => `${statusLabel(t.status)} · ${n}d`)}</span>)}</span>} />)}</>}
       </Card>
-      <Card title="Blocked by" n={w.blocked.length}>
-        {w.blocked.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blocked.map((t) => <BlockedRow key={t.key} t={t} tk={tk(t)} name={name} plane={plane} onChange={onChange} />)}
+      <Card title="Blocked by" n={w.blockers.length}>
+        {w.blockers.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blockers.map((t) => (
+          <Row key={t.key} left={<><TicketKey k={t.key} plane={plane} arrow={false} /> {t.title}</>} right={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="k" style={{ fontSize: 12 }}>{t.assignee ? name(t.assignee).split(" ")[0] : "Unassigned"} · {t.age}d</span><Pill s={t.status} /></span>} />))}
       </Card>
       <Card title="Sprint tickets" n={w.sprint_tickets.length} sub={w.sprint?.name}>
         {w.sprint_tickets.length === 0 ? <Empty>No tickets in this sprint.</Empty> : w.sprint_tickets.slice(0, 5).map((t) => <Row key={t.key} left={tk(t)} sub={meta(t)} right={<Pill s={t.status} />} />)}

@@ -1,4 +1,5 @@
 """One endpoint per page; each calls one function in views.py."""
+import re
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -93,6 +94,10 @@ def person_work(username: str, session: Session = Depends(get_session), user: Us
         raise HTTPException(404, f"nobody called {who}")
     out["automation"] = person_automation(who, records(session, "qa", "test"), records(session, "qa", "run"))
     out["checks"] = person_checks(out["automation"], out["person"].get("team"), records(session, "jobs", "job"), today())
+    tk = {x["key"]: x for x in records(session, "plane", "ticket")}  # the tickets that block this person's blocked tickets, named in the notes ("CORE-52: waiting on ...")
+    out["blockers"] = [{"key": k, "title": tk[k]["title"], "assignee": tk[k].get("assignee"), "status": tk[k]["status"], "blocks": b["key"],
+                        "age": (today() - date.fromisoformat(tk[k]["updated"][:10])).days if tk[k].get("updated") else 0}
+                       for b in out["blocked"] if b.get("blocked_by") for k in dict.fromkeys(re.findall(r"\b[A-Z]{2,8}-\d+\b", b["blocked_by"]["text"])) if k in tk and k != b["key"]]
     return {**out, "plane": plane_base(), "gitea": f"{settings.gitea_public_url}/kpal", "chat_url": f"{settings.mattermost_public_url}/kpal",
             "synced_at": synced_at(session, "people", "plane", "gitea", "chat")}
 
