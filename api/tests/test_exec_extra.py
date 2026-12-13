@@ -39,5 +39,6 @@ def test_cs_issues_count_escalated_customers_and_trend():
     auto = {"commits": {"ai": 0, "total": 0}, "types": {}, "tests": 0, "last": None, "jobs": [], "kpi": {"pass_pct": None, "deploys": 0, "green_pct": None}}
     cs = exec_extra(auto, bugs, [], [], [{"service": "s", "status": "up", "incidents_30d": 3}], {"todo"}, TODAY)["cs"]
     assert cs["escalated"] == ["acme"] and cs["incidents"] == 3 and cs["open"] == 2
-    assert len(cs["trend"]) == 8 and cs["trend"][0]["week"] == "2026-10-13"
-    assert cs["trend"][3] == {"week": "2026-11-03", "created": 1, "resolved": 0} and cs["trend"][2]["resolved"] == 1
+    ex, inn = cs["kinds"]["external"], cs["kinds"]["internal"]
+    assert len(ex["trend"]) == 8 and ex["trend"][0]["week"] == "2026-10-13" and ex["open"] == 2 and inn["open"] == 0
+    assert ex["trend"][3] == {"week": "2026-11-03", "created": 1, "resolved": 0} and inn["trend"][2]["resolved"] == 1

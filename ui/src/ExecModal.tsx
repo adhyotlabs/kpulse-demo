@@ -34,7 +34,7 @@ export default function ExecModal({ id, data, onClose }: { id: string; data: Dat
     automation: [`Automation pass ${pc(au.pass_pct)}`, `${au.tests} tests in the latest run, by team`, <>
       {byTeam(["Tests", "Pass", "Failed"], (t) => [t.tests, <C v={pc(t.pass_pct)} c={tone(t.pass_pct, 95, 85)} />, t.failed || "–"])}
       {note(`By type: ${au.pyramid.map((p) => `${p.type} ${p.count}`).join(" · ")}`)}</>],
-    bugs: [`External bugs ${bugs.external}`, "Customer-reported bugs still open, and open bugs by team", <>
+    bugs: [`Bugs open: ${cs.kinds.internal.open} internal, ${cs.kinds.external.open} external`, "Customer-reported bugs still open, and open bugs by team", <>
       <Table head={["Customer", "Open bugs", ""]} rows={cs.customers.map((c) => [c.customer, c.open, c.open >= 2 ? <C v="escalated" c={RED} /> : ""])} />
       <h3 style={{ margin: "6px 0 0" }}>By team</h3>
       {byTeam(["Open bugs", "Customer-reported", "Bugs fixed, 60d"], (t) => [t.open_bugs, t.external ? <C v={t.external} c={RED} /> : "–", <C v={pc(t.fix_pct)} c={tone(t.fix_pct, 85, 70)} />])}

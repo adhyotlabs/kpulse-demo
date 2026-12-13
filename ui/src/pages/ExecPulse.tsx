@@ -8,7 +8,7 @@ import ExecModal from "../ExecModal";
 export type Data = {
   teams: { team: string; tests: number; pass_pct: number | null; failed: number; open_bugs: number; external: number; fix_pct: number | null; commits: number; ai_commit_pct: number | null; tokens: number }[];
   as_of: string | null;
-  cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; customers: { customer: string; open: number }[]; trend: { week: string; created: number; resolved: number }[] };
+  cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; customers: { customer: string; open: number }[]; kinds: Record<"external" | "internal", { open: number; trend: { week: string; created: number; resolved: number }[] }> };
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
@@ -55,6 +55,7 @@ const Tile = ({ label, value, sub, color, title, on, onClick }: { label: string;
 export default function ExecPulse() {
   const f = useOrgFilter();
   const [tile, setTile] = useState<string | null>(null);
+  const [kind, setKind] = useState<"external" | "internal">("external");  // which bugs the bugs tile and the CS Issues widget show
   const pick = (id: string) => {
     setTile(id);
   };
@@ -63,7 +64,8 @@ export default function ExecPulse() {
   if (!data) return <Page title="Executive Pulse" wide><Loading error={error} /></Page>;
   const { bugs, cs, ai, automation: au, ci, prod, health } = data;
   const bad = prod.services.filter((s) => s.status !== "up").length;
-  const maxTrend = Math.max(1, ...cs.trend.flatMap((t) => [t.created, t.resolved])), maxPy = Math.max(1, ...au.pyramid.map((p) => p.count));
+  const k = cs.kinds[kind], ext = kind === "external";
+  const maxTrend = Math.max(1, ...k.trend.flatMap((t) => [t.created, t.resolved])), maxPy = Math.max(1, ...au.pyramid.map((p) => p.count));
   const maxDay = Math.max(1, ...ai.by_day.map((d) => d.tokens)), maxAi = Math.max(1, ...ai.by_team.map((t) => t.tokens)), maxTk = Math.max(1, ...ai.by_ticket.map((t) => t.tokens));
   return (
     <Page title="Executive Pulse" wide>
@@ -71,17 +73,27 @@ export default function ExecPulse() {
       <div className="dtiles" aria-label="Key numbers">
         <Tile on={tile === "health"} onClick={() => pick("health")} label="Health score" value={health.score ?? "–"} color={tone(health.score, 85, 70)} sub="of 100" title={`The average of: ${health.parts.map((p) => `${p.label} ${pct(p.pct)}`).join(", ")}`} />
         <Tile on={tile === "automation"} onClick={() => pick("automation")} label="Automation pass" value={pct(au.pass_pct)} color={tone(au.pass_pct, 95, 85)} sub={`of ${au.tests} tests, latest run`} />
-        <Tile on={tile === "bugs"} onClick={() => pick("bugs")} label="External bugs" value={bugs.external} color={bugs.external ? RED : GREEN} sub="customer-reported, open" />
+        <div className="card tile tilebtn" style={{ boxShadow: tile === "bugs" ? `0 0 0 3px ${INDIGO}` : undefined, cursor: "default" }}>
+          <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
+            <span className="k">{ext ? "External bugs" : "Internal bugs"}</span>
+            <span role="group" aria-label="Bug type" style={{ display: "inline-flex", border: "1px solid var(--line)", borderRadius: 999, overflow: "hidden" }}>
+              {(["external", "internal"] as const).map((x) => <button key={x} aria-pressed={kind === x} onClick={() => setKind(x)} style={{ border: 0, font: "inherit", fontSize: 11, padding: "2px 8px", cursor: "pointer", background: kind === x ? INDIGO : "transparent", color: kind === x ? "#fff" : "inherit" }}>{x === "external" ? "Ext" : "Int"}</button>)}
+            </span>
+          </div>
+          <button className="v bignum" title="Click for the numbers behind this" onClick={() => pick("bugs")} style={{ color: ext && k.open ? RED : undefined }}>{k.open}</button>
+          <div className="k" style={{ fontSize: 13 }}>{cs.kinds.internal.open} internal · {cs.kinds.external.open} external, open</div>
+        </div>
         <Tile on={tile === "ai"} onClick={() => pick("ai")} label="AI-assisted commits" value={pct(ai.commit_pct)} sub="of commits, last 30 days" />
         <Tile on={tile === "prod"} onClick={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex4" title="CS Issues" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
+        <Card className="ex4" title="CS Issues" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${k.open} open`} line={ext ? "customer-reported bugs, incidents and escalations" : "bugs found by our own teams, and incidents"}>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, minHeight: 0 }}>
             <div className="fill" style={{ justifyContent: "space-evenly" }}>
-              {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], ["Open issues", `${bugs.external} from customers`, String(cs.open), undefined],
+              {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], [ext ? "Open customer bugs" : "Open internal bugs", ext ? "reported by customers" : "found internally", String(k.open), undefined],
                  ["Defect escape rate", "last 60 days", pct(cs.escape_pct), tone(cs.escape_pct == null ? null : 100 - cs.escape_pct, 90, 75)],
-                 ["Customers, 2+ escalations", cs.escalated.join(", ") || "none", String(cs.escalated.length), cs.escalated.length ? RED : undefined]] as [string, string, string, string | undefined][]).map(([l, sub, v, c]) => (
+                 (ext ? ["Customers, 2+ escalations", cs.escalated.join(", ") || "none", String(cs.escalated.length), cs.escalated.length ? RED : undefined]
+                  : ["Share of open bugs", `${cs.kinds.external.open} more came from customers`, `${Math.round((100 * k.open) / Math.max(1, cs.kinds.external.open + k.open))}%`, undefined])] as [string, string, string, string | undefined][]).map(([l, sub, v, c]) => (
                 <div key={l} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "6px 0", borderBottom: "1px solid var(--line-2)" }}>
                   <span style={{ fontSize: 14 }}>{l}</span><span className="k" style={{ fontSize: 12, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>
                   <b style={{ fontSize: 18, color: c }}>{v}</b>
@@ -89,19 +101,19 @@ export default function ExecPulse() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
               <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Created vs resolved, last 8 weeks (by week)</div>
-              <div role="img" aria-label={`Created vs resolved: ${cs.trend.map((t) => `week of ${t.week} ${t.created} created, ${t.resolved} resolved`).join("; ")}`}
+              <div role="img" aria-label={`Created vs resolved: ${k.trend.map((t) => `week of ${t.week} ${t.created} created, ${t.resolved} resolved`).join("; ")}`}
                 style={{ flex: 1, minHeight: 110, display: "flex", alignItems: "stretch", gap: 4, paddingTop: 6 }}>
-                {cs.trend.map((t) => (
+                {k.trend.map((t) => (
                   <div key={t.week} title={`Week of ${t.week}: ${t.created} created, ${t.resolved} resolved`} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <div style={{ flex: 1, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 3 }}>
-                      {([[t.created, INDIGO], [t.resolved, GREEN]] as [number, string][]).map(([n, c], i) => (
+                      {([[t.created, AMBER], [t.resolved, GREEN]] as [number, string][]).map(([n, c], i) => (
                         <div key={i} style={{ flex: 1, maxWidth: 14, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center" }}>
                           <b style={{ fontSize: 9 }}>{n}</b><span style={{ width: "100%", height: `${(75 * n) / maxTrend}%`, minHeight: 2, background: c, borderRadius: "3px 3px 0 0" }} /></div>))}
                     </div>
                     <div className="k" style={{ textAlign: "center", fontSize: 9, marginTop: 3 }}>{new Date(t.week + "T00:00").toLocaleDateString("en", { month: "short", day: "numeric" })}</div>
                   </div>))}
               </div>
-              <div className="wlegend" style={{ paddingTop: 4 }}><span><i style={{ background: INDIGO }} />Created</span><span><i style={{ background: GREEN }} />Resolved</span></div>
+              <div className="wlegend" style={{ paddingTop: 4 }}><span><i style={{ background: AMBER }} />Created</span><span><i style={{ background: GREEN }} />Resolved</span></div>
             </div>
           </div>
         </Card>

@@ -121,6 +121,7 @@ SYMPTOMS = ["times out on large orgs", "shows stale data after refresh", "return
 TEAM_W = {"CORE": 24, "SCAN": 22, "VULN": 18, "WEB": 20, "SRE": 10, "DEVOPS": 6}
 cust = [c["name"].lower().replace(" ", "-") for c in rows("customers", "customer")][:10]
 cust_w = [9, 6, 4, 3, 2, 2, 1, 1, 1, 1]  # a few customers raise most of the issues
+RL = random.Random(11)
 MONTHS = [(date(2026, 9, 1), 30, 71, 0.97), (date(2026, 10, 1), 31, 64, 0.95), (date(2026, 11, 1), 30, 78, 0.90), (date(2026, 12, 1), 6, 24, 0.55)]
 for start, days, count, resolve in MONTHS:
     for _ in range(count):
@@ -132,6 +133,8 @@ for start, days, count, resolve in MONTHS:
         status = "done" if done else R.choices(["todo", "in_progress", "in_review", "in_qa", "blocked"], weights=[40, 25, 12, 13, 10])[0]
         upd = made + timedelta(days=lag) if done else made + timedelta(days=R.randint(0, max(0, (TODAY - made).days - 1)))
         labels = ["bug"] + ([f"customer:{R.choices(cust, weights=cust_w)[0]}"] if R.random() < 0.11 else [])
+        if len(labels) == 1 and RL.random() < 0.08:  # a second stream, so the main one is untouched: about 18% reach customers, escape rate ~18%
+            labels.append(f"customer:{RL.choices(cust, weights=cust_w)[0]}")
         key = f"{team}-{nums[team]}"
         put("plane", "ticket", key, {"key": key, "team": team, "title": f"{R.choice(AREAS[team])}: {R.choice(SYMPTOMS)}", "status": status,
             "assignee": R.choice(devs[team]) if (done or status != "todo" or R.random() < 0.5) else None, "sprint": None, "epic": None, "release": None, "priority": R.choice(["low", "medium", "medium", "high", "urgent"]),

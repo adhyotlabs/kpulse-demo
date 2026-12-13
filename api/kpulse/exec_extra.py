@@ -35,17 +35,21 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     # customers with two or more customer-reported bugs still open, and created vs resolved per week for the last 8 weeks
     per_customer = Counter(x.split(":", 1)[1] for t in bugs if ext(t) and t["status"] in open_statuses for x in t["labels"] if x.startswith("customer:"))
     first = today - timedelta(days=55)  # 8 weeks, today included
-    trend = [{"week": (first + timedelta(days=7 * i)).isoformat(), "created": 0, "resolved": 0} for i in range(8)]
-    for t in bugs:
-        for field, d in (("created", t.get("created")), ("resolved", t.get("updated") if t["status"] == "done" else None)):
-            n = (date.fromisoformat(d[:10]) - first).days // 7 if d else -1
-            if 0 <= n < 8 and date.fromisoformat(d[:10]) <= today:
-                trend[n][field] += 1
+
+    def weekly(subset):
+        trend = [{"week": (first + timedelta(days=7 * i)).isoformat(), "created": 0, "resolved": 0} for i in range(8)]
+        for t in subset:
+            for field, d in (("created", t.get("created")), ("resolved", t.get("updated") if t["status"] == "done" else None)):
+                n = (date.fromisoformat(d[:10]) - first).days // 7 if d else -1
+                if 0 <= n < 8 and date.fromisoformat(d[:10]) <= today:
+                    trend[n][field] += 1
+        return trend
     open_ext = sum(c["external"] for c in by_team.values())
     bugs_out = {"open": sum(sum(c.values()) for c in by_team.values()), "external": open_ext, "escape_pct": rate(sum(ext(t) for t in recent), len(recent)),
                 "by_team": sorted(({"team": k, "internal": v["internal"], "external": v["external"]} for k, v in by_team.items()), key=lambda r: -(r["internal"] + r["external"]))}
     cs = {"incidents": sum(x.get("incidents_30d", 0) for x in services), "open": bugs_out["open"], "escape_pct": bugs_out["escape_pct"],
-          "escalated": sorted(c for c, n in per_customer.items() if n >= 2), "trend": trend,
+          "escalated": sorted(c for c, n in per_customer.items() if n >= 2),
+          "kinds": {k: {"open": sum(c[k] for c in by_team.values()), "trend": weekly([t for t in bugs if ext(t) == (k == "external")])} for k in ("external", "internal")},
           "customers": [{"customer": c, "open": n} for c, n in per_customer.most_common(6)]}
 
     # AI usage: tokens by team (the person who ran the session) and by ticket, last 30 days
