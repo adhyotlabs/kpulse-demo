@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from kpulse import views
 from kpulse.agent_usage import agent_usage
+from kpulse.exec_extra import cloud_costs, exec_extra
 from kpulse.work_queue import with_waves
 from kpulse.config import settings
 from kpulse.auth import User, current_user
@@ -24,7 +25,7 @@ def synced_at(session: Session, *sources: str):
 
 
 def today() -> date:
-    return date.today()
+    return date.fromisoformat(settings.demo_today) if settings.demo_today else date.today()
 
 
 def plane_base() -> str:
@@ -62,12 +63,16 @@ def dashboard(session: Session = Depends(get_session)):
                           records(session, "plane", "epic"), records(session, "plane", "ticket"), today(), plan_links(session))
     return {**out, "plane": plane_base(), "synced_at": synced_at(session, "planning", "plane")}
 
+def automation_of(session: Session, director: str = "", em: str = "", team: str = "") -> dict:
+    return views.automation(records(session, "qa", "run"), records(session, "qa", "test"), records(session, "gitea", "pr"), records(session, "gitea", "commit"),
+                            records(session, "people", "person"), records(session, "deploys", "deploy"), records(session, "jobs", "job"), today(), director, em, team)
+
 @router.get("/automation")
 def automation(director: str = "", em: str = "", team: str = "", session: Session = Depends(get_session)):
     people = records(session, "people", "person")
-    out = views.automation(records(session, "qa", "run"), records(session, "qa", "test"), records(session, "gitea", "pr"),
-                           records(session, "gitea", "commit"), people, records(session, "deploys", "deploy"), records(session, "jobs", "job"), today(), director, em, team)
-    return {**out, "agents": agent_usage(records(session, "agentusage", "usage"), today()), "prod_services": list(PROD_SERVICES), "gitea": settings.gitea_public_url, "org": views.org_tree(people), "synced_at": synced_at(session, "qa", "gitea", "deploys", "jobs")}
+    out = automation_of(session, director, em, team)
+    return {**out, "agents": agent_usage(records(session, "agentusage", "usage"), today()), "aws": cloud_costs(records(session, "cloud", "cost"), today()),
+            "prod_services": list(PROD_SERVICES), "gitea": settings.gitea_public_url, "org": views.org_tree(people), "synced_at": synced_at(session, "qa", "gitea", "deploys", "jobs")}
 
 def blockers_of(session: Session) -> dict:
     return {b.ticket: {"text": b.text, "by": b.by, "at": utc(b.at)} for b in session.query(Blocker)}
@@ -147,4 +152,6 @@ def exec_pulse(session: Session = Depends(get_session)):
                            records(session, "people", "person"), records(session, "customers", "customer"),
                            records(session, "planning", "initiative"), records(session, "planning", "quarter"),
                            records(session, "plane", "ticket"), records(session, "gitea", "commit"), today())
-    return {**out, "synced_at": synced_at(session, "finance", "people", "customers", "planning", "plane", "gitea")}
+    extra = exec_extra(automation_of(session), records(session, "plane", "ticket"), records(session, "people", "person"), records(session, "agentusage", "usage"),
+                       records(session, "monitoring", "service"), out["okr_counts"], views.OPEN, today())
+    return {**out, **extra, "synced_at": synced_at(session, "finance", "people", "customers", "planning", "plane", "gitea")}

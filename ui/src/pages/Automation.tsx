@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { GoLink } from "../links";
 import { AgentUsage, Agents } from "../AgentUsage";
+import { Aws, AwsSpend } from "../AwsSpend";
 import { ListPanel } from "../ListPanel";
 import { Icon } from "../Icons";
 import { Loading, Page } from "../Shell";
@@ -25,7 +26,7 @@ type Auto = {
   services: { service: string; passed: number; failed: number; skipped: number }[];
   prs: { open: number; merged: number; ci_passing: number; ci_total: number; failing: { key: string; title: string; author: string }[] };
   commits: { total: number; ai: number };
-  synced_at: string | null; agents?: Agents;
+  synced_at: string | null; agents?: Agents; aws?: Aws;
   deploys: Record<string, number>; deploy_rows: { site: string; service: string; at: string; version: string; ok: boolean; seconds: number | null; url: string; event: string; title: string }[]; prod_services: string[]; gitea: string; service_info: Record<string, { main: Build | null; tag: Build | null; deploys: number; green_pct: number | null }>; kpi: Kpi; jobs: Job[]; rows: Row[]; pr_rows: PR[]; commit_rows: Commit[];
   org: { director: string; name: string; ems: { em: string; name: string; teams: string[] }[] }[];
 };
@@ -222,7 +223,7 @@ export default function Automation() {
       </div>
       <div className="widgets">
         <BarWidget {...props.service} /><BarWidget {...props.runs} />
-        <BarWidget {...props.jobs} /><BarWidget {...props.prc} /><AgentUsage usage={a.agents} />
+        <BarWidget {...props.jobs} /><BarWidget {...props.prc} /><AgentUsage usage={a.agents} /><AwsSpend aws={a.aws} />
       </div>
     </Page>
   );

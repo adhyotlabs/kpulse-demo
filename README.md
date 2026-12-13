@@ -9,4 +9,6 @@ A public, read-only demo of **KPulse**, an internal company-pulse app (initiativ
 
 Run it: `docker build -t kpulse-demo . && docker run -p 8000:8000 kpulse-demo`, then open http://localhost:8000.
 
-Deploy (behind Caddy on the same Docker network): `docker compose -f deploy/docker-compose.yml up -d --build`, plus `deploy/Caddyfile.snippet`.
+Deploy (behind Caddy on the same Docker network): `docker compose -f deploy/docker-compose.yml up -d --build`, plus `deploy/Caddyfile.snippet`. To update a running demo and keep its comments, run `deploy/redeploy.sh`.
+
+The Executive Pulse and AWS widgets use fictional data added by `data/seed.py` (deterministic; rerun it on a fresh copy of the snapshot). The demo pins "today" to 2026-12-07 (`KPULSE_DEMO_TODAY`) so its 30-day windows stay filled.

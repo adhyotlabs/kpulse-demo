@@ -6,14 +6,7 @@ export const STATUS: Record<string, [string, string]> = {
 export const statusLabel = (s?: string | null) => (s ? STATUS[s]?.[0] ?? s : "—");
 export const statusClass = (s?: string | null) => (s ? STATUS[s]?.[1] ?? "idle" : "idle");
 
-export function ago(iso?: string | null): string {
-  if (!iso) return "not synced yet";
-  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (min < 1) return "synced just now";
-  if (min < 60) return `synced ${min} min ago`;
-  if (min < 48 * 60) return `synced ${Math.round(min / 60)} h ago`;
-  return `synced ${Math.round(min / 1440)} days ago`;
-}
+export const ago = (_iso?: string | null) => "demo snapshot";  // the public demo is frozen: a live "synced N days ago" would only keep growing
 
 export const usd = (n?: number | null) =>
   n == null ? "—" : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : `$${(n / 1000).toFixed(1)}k`;

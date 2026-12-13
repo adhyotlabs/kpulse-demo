@@ -4,7 +4,7 @@ export type Agents = {
   latest: { at: string; character: string; ticket: string; pr: string | null }[];
 };
 const TOP = 8;
-const n = (v: number) => v.toLocaleString("en-GB");
+const n = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1000)}k` : v.toLocaleString("en-GB"));  // demo: compact, so big numbers fit beside the bar
 const Split = ({ rows, name }: { rows: { tokens: number; sessions: number; [k: string]: any }[]; name: string }) => {
   const max = Math.max(1, ...rows.map((r) => r.tokens));
   return <>{rows.slice(0, TOP).map((r) => (

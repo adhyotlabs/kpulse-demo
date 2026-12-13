@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     content_dir: Path = Path("../../../workshop/content")
     staff_json: Path = Path("../../../tools/stack/staff.json")
     cast_json: Path = Path("../../../season/characters.json")
+    demo_today: str = ""  # the public demo pins "today" (YYYY-MM-DD) so its 30-day windows never empty out
     day0: str = ""  # the lab's day 0 (KPAL_DAY0); content dates are written against 2026-12-07
     anthropic_api_key: str | None = None
     agent_usage_path: str = ""  # the run-initiative job usage file (JSON lines); unset = no widget data
