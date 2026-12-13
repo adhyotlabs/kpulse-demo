@@ -33,7 +33,9 @@ export default function Playground() {
   const [pinned, setPinned] = useState<string | null>(null);  // "initiative/KEY": shown at the top of the chat
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { setPinned(null); }, [who]);  // a pinned initiative belongs to whoever you were viewing
+  const [auto, setAuto] = useState(false);  // the initiative picked for you when you arrive: its playbook starts open
+  const arrived = useRef(false);
+  useEffect(() => { setPinned(null); arrived.current = false; }, [who]);  // a pinned initiative belongs to whoever you were viewing
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs.length, busy]);
   useEffect(() => {  // the composer grows with what you type, up to a point
@@ -74,6 +76,9 @@ export default function Playground() {
   const share = async () => { if (id) { await post(`/api/conversations/${id}/share`); reload(); } };
   const first = who !== "me" ? name(who).split(" ")[0] : "";  // the directory name: "Kunal", not the sign-in id
   const inits = work.data?.initiatives ?? [];
+  useEffect(() => {  // arriving: the first initiative is selected and its playbook is open
+    if (!arrived.current && inits.length) { arrived.current = true; setAuto(true); setPinned(`initiative/${inits[0].key}`); }
+  }, [inits.length]);
   const empty = msgs.length === 0 && !busy;
 
   return (
@@ -85,7 +90,7 @@ export default function Playground() {
             <div className="pglabel">YOUR INITIATIVES</div>
             {inits.map((i) => (
               <button key={i.key} className="pgi" aria-pressed={pinned === `initiative/${i.key}`} title={i.text}
-                onClick={() => setPinned(pinned === `initiative/${i.key}` ? null : `initiative/${i.key}`)}>
+                onClick={() => { setAuto(false); setPinned(pinned === `initiative/${i.key}` ? null : `initiative/${i.key}`); }}>
                 <span className="pgi-t">{i.short}</span>
                 <span className="pgi-w">{i.why.join(" · ")}{i.status ? <span className={`dot ${statusClass(i.status)}`} title={statusLabel(i.status)} /> : null}</span>
               </button>))}
@@ -105,7 +110,7 @@ export default function Playground() {
         <section className="pgmain" aria-label="Conversation">
           <div className="pgcol">
             {id && !readOnly && <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" style={{ minHeight: 32, fontSize: 14 }} onClick={share}>Share with my team</button></div>}
-            {pinned && <WorkModal key={pinned} embed page="/initiatives" item={pinned} onClose={() => setPinned(null)} onOpen={setPinned} />}
+            {pinned && <WorkModal key={pinned + auto} embed playbookOpen={auto} page="/initiatives" item={pinned} onClose={() => setPinned(null)} onOpen={setPinned} />}
             {pinned && !readOnly && (
               <div className="row" style={{ gap: 8 }} aria-label="Suggested questions">
                 {QUESTIONS.map((q) => <button key={q} className="btn" style={{ minHeight: 32, fontSize: 14 }} disabled={busy} onClick={() => nag(q)}>{q}</button>)}

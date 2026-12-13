@@ -41,7 +41,7 @@ const dueText = (n: number) => (n === 0 ? "today" : n > 0 ? `in ${n} business da
 const dueDay = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** `embed`: the same view placed inside a page (the Playground chat) instead of over it: collapsible, no backdrop, no Esc. */
-export default function WorkModal({ item, onClose, onOpen, embed = false, page }: { item: string; onClose: () => void; onOpen: (item: string) => void; embed?: boolean; page?: string }) {
+export default function WorkModal({ item, onClose, onOpen, embed = false, page, playbookOpen = false }: { item: string; onClose: () => void; onOpen: (item: string) => void; embed?: boolean; page?: string; playbookOpen?: boolean }) {
   const here = useLocation().pathname;
   const href = (it: string) => itemHref(page ?? here, it);  // where the link really goes: this page, or `page` when the panel is embedded elsewhere
   const { data, error } = useApi<Work>(`/api/work/${item}`);
@@ -49,8 +49,8 @@ export default function WorkModal({ item, onClose, onOpen, embed = false, page }
   const picker = usePick("wpick");  // the open ticket list is in the address: `?wpick=Tasks~status~done` or `?wpick=stage~<key>`
   const show = useShow();
   const box = useRef<HTMLDivElement>(null);
-  const [playbook, setPlaybook] = useState(false);
-  const [collapsed, setCollapsed] = useState(embed);  // in the Playground the panel starts closed: the chat is the point
+  const [playbook, setPlaybook] = useState(playbookOpen);
+  const [collapsed, setCollapsed] = useState(embed);  // (the playbook panel shows either way)  // in the Playground the panel starts closed: the chat is the point
   const [flow, setFlow] = useState(false);
   useEffect(() => setFlow(false), [item]);
   const [row, setRow] = useState<HTMLDivElement | null>(null);  // the modal's row: lists open on its right edge
