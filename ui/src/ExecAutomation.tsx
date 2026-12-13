@@ -3,6 +3,7 @@ import { teamName } from "./format";
 import { Ic } from "./GroupIcons";
 import { COLORS, Glyph, PATHS, hasGlyph } from "./Glyphs";
 
+export type Monthly = { months: string[]; smoke: number[]; regression: number[] };
 export type AutoGroups = Record<"type" | "category" | "initiative" | "team", { k: string; total: number; passed: number; failed: number; skipped: number }[]>;
 type Layer = { type: string; count: number; passed: number; failed: number };
 const GREEN = "#2E7D5B", RED = "#B42318", AMBER = "#D9A400";
@@ -10,29 +11,53 @@ const COLOR = COLORS;  // one colour per type, shared with every other place the
 const mix = (hex: string, to: number, amt: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - amt) + to * amt).toString(16).padStart(2, "0")).join("");
 const light = (c: string) => mix(c, 255, 0.22), dark = (c: string) => mix(c, 0, 0.3);
 const BY: [keyof AutoGroups, string][] = [["type", "Type"], ["category", "Category"], ["initiative", "Initiative"], ["team", "Team"]];
-const ICON_OF: Record<string, string> = { type: "type", category: "category", initiative: "target", team: "team" };
+const ICON_OF: Record<string, string> = { month: "time", type: "type", category: "category", initiative: "target", team: "team" };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const label = (by: keyof AutoGroups, k: string) => by === "team" ? teamName(k) : by === "type" && k.length <= 3 && k !== "llm" ? k.toUpperCase() : by === "type" && k === "llm" ? "LLM" : cap(k.replace(/-/g, " "));
 const tone = (p: number) => (p >= 95 ? GREEN : p >= 85 ? AMBER : RED);
 
+/** Cumulative tests automated per month, one small line chart each for Smoke and Regression (their sizes differ too much for one axis). */
+function Trend({ m }: { m: Monthly }) {
+  const W = 360, H = 78, L = 8, R = 8, T = 8, B = 16;
+  const lab = (s: string) => new Date(`${s}-01T00:00:00`).toLocaleString("en", { month: "short" });
+  return (
+    <div>
+      {(["smoke", "regression"] as const).map((c) => {
+        const v = m[c], lo = Math.min(...v), hi = Math.max(...v), span = Math.max(1, hi - lo);
+        const x = (i: number) => L + ((W - L - R) * i) / (v.length - 1), y = (n: number) => T + (H - T - B) * (1 - (n - lo) / span);
+        const pts = v.map((n, i) => `${x(i)},${y(n)}`).join(" ");
+        return (
+          <div key={c} style={{ marginBottom: 6 }}>
+            <div className="row" style={{ flexWrap: "nowrap", gap: 6, fontSize: 13 }}><Glyph k={c} /><b>{cap(c)}</b><span className="k" style={{ marginLeft: "auto" }}>{v[0]} → <b style={{ color: "var(--ink)" }}>{v[v.length - 1]}</b> tests</span></div>
+            <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${cap(c)} tests automated, cumulative, by month: ${v.join(", ")}`}>
+              <polyline points={pts} fill="none" stroke={COLORS[c]} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+              {v.map((n, i) => <g key={i}><circle cx={x(i)} cy={y(n)} r="3" fill={COLORS[c]}><title>{`${lab(m.months[i])}: ${n}`}</title></circle>
+                <text x={x(i)} y={H - 3} fontSize="10" textAnchor="middle" fill="#8A8178">{lab(m.months[i])}</text></g>)}
+            </svg>
+          </div>);
+      })}
+    </div>
+  );
+}
+
 /** The test results, grouped by type / category / initiative / team, with pass / fail / skipped bars and a total. Used on Executive Pulse and on Dashboards. */
-export function ResultsPanel({ groups, initial = "type", fit = false }: { groups: AutoGroups; initial?: keyof AutoGroups; fit?: boolean }) {  // fit: only as tall as its rows (My Status); otherwise six rows tall so the widget never changes height
-  const [by, setBy] = useState<keyof AutoGroups>(initial);
+export function ResultsPanel({ groups, initial = "type", fit = false, monthly }: { groups: AutoGroups; initial?: keyof AutoGroups | "month"; fit?: boolean; monthly?: Monthly }) {  // fit: only as tall as its rows (My Status); otherwise six rows tall so the widget never changes height
+  const [by, setBy] = useState<keyof AutoGroups | "month">(initial);
   return (
       <div>
         <div className="row" style={{ marginBottom: 8, flexWrap: "nowrap" }}>
-          <span className="k" style={{ fontSize: 12, fontWeight: 600 }}>Tests by {BY.find(([k]) => k === by)![1].toLowerCase()}</span>
+          <span className="k" style={{ fontSize: 12, fontWeight: 600 }}>{by === "month" ? "Tests automated, cumulative" : `Tests by ${BY.find(([k]) => k === by)![1].toLowerCase()}`}</span>
           <span className="seg" role="group" aria-label="Group tests by">
-            {BY.map(([k, l]) => <button key={k} aria-pressed={by === k} aria-label={l} title={l} onClick={() => setBy(k)}><Ic n={ICON_OF[k]} /></button>)}
+            {([...BY, ...(monthly ? [["month", "Month"]] : [])] as [keyof AutoGroups | "month", string][]).map(([k, l]) => <button key={k} aria-pressed={by === k} aria-label={l} title={l} onClick={() => setBy(k)}><Ic n={ICON_OF[k]} /></button>)}
           </span>
         </div>
-        {(() => {
-          const rows = groups[by], max = Math.max(1, ...rows.map((g) => g.total));
+        {by === "month" && monthly ? <Trend m={monthly} /> : (() => {
+          const rows = groups[by as keyof AutoGroups], max = Math.max(1, ...rows.map((g) => g.total));
           return (<>
             <div className="wscroll fixedrows" style={{ height: (fit ? rows.length : 6) * 34 }}>
               {rows.map((r) => (
                 <div className="wrow" key={r.k} style={{ cursor: "default", height: 34 }} title={`${r.passed} passed, ${r.failed} failed, ${r.skipped} skipped`}>
-                  <span className="wl rowmain" style={{ width: 130, display: "inline-flex", alignItems: "center", gap: 6 }}>{hasGlyph(r.k) && (by === "type" || by === "category") ? <Glyph k={r.k} /> : <span style={{ color: "#8A8178", display: "inline-flex" }}><Ic n={ICON_OF[by]} /></span>}{label(by, r.k)}</span>
+                  <span className="wl rowmain" style={{ width: 130, display: "inline-flex", alignItems: "center", gap: 6 }}>{hasGlyph(r.k) && (by === "type" || by === "category") ? <Glyph k={r.k} /> : <span style={{ color: "#8A8178", display: "inline-flex" }}><Ic n={ICON_OF[by as string]} /></span>}{label(by as keyof AutoGroups, r.k)}</span>
                   <b className="wn" style={{ width: 44 }}>{r.total}</b>
                   <span className="wbar" style={{ height: 10 }}><span className="wfill" style={{ width: `${(100 * r.total) / max}%` }}>
                     {([[r.passed, GREEN], [r.failed, RED], [r.skipped, AMBER]] as [number, string][]).filter(([n]) => n > 0).map(([n, c], i) => <span key={i} style={{ flex: n, background: c }} />)}</span></span>
@@ -48,12 +73,12 @@ export function ResultsPanel({ groups, initial = "type", fit = false }: { groups
 }
 
 /** A true pyramid (triangle cut into bands, labels beside it) and a group-by table with the pass / fail breakup. */
-export default function ExecAutomation({ pyramid, groups }: { pyramid: Layer[]; groups: AutoGroups }) {
+export default function ExecAutomation({ pyramid, groups, monthly }: { pyramid: Layer[]; groups: AutoGroups; monthly?: Monthly }) {
   const n = pyramid.length, H = 46, W = 270;
   const A = [128, 6], B = [8, H * n - 8], C = [214, H * n - 8], D = [262, H * n - 40];  // apex, front-left, front-right and right-back corners: a pyramid seen from a corner
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28, alignItems: "start" }}>
-      <ResultsPanel groups={groups} initial="type" />
+      <ResultsPanel groups={groups} initial="type" monthly={monthly} />
       <div role="img" aria-label={`Test pyramid: ${pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`}>
         <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>Test pyramid, by type</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>

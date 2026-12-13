@@ -5,7 +5,7 @@ import { OrgFilters, useOrgFilter, type Org } from "../OrgFilters";
 import { useApi } from "../useApi";
 import ExecModal from "../ExecModal";
 import { Ic } from "../GroupIcons";
-import ExecAutomation, { type AutoGroups } from "../ExecAutomation";
+import ExecAutomation, { type AutoGroups, type Monthly } from "../ExecAutomation";
 
 export type Data = {
   teams: { team: string; tests: number; pass_pct: number | null; failed: number; open_bugs: number; external: number; fix_pct: number | null; commits: number; ai_commit_pct: number | null; tokens: number }[];
@@ -14,7 +14,7 @@ export type Data = {
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[]; by_person: { person: string; tokens: number }[] };
-  automation: { tests: number; pass_pct: number | null; last_run: string | null; groups: AutoGroups; pyramid: { type: string; count: number; passed: number; failed: number }[] };
+  automation: { tests: number; pass_pct: number | null; last_run: string | null; groups: AutoGroups; monthly: Monthly; pyramid: { type: string; count: number; passed: number; failed: number }[] };
   ci: { runs: number; failed: number; deploy_green_pct: number | null; green_pct: number | null; by_job: { name: string; runs: number; failed: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
   prod: { summary: { sites: number; monitors: number; issues: number; alerts_weekly: number[] } | null; uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
   org: Org; synced_at: string | null;
@@ -168,7 +168,7 @@ export default function ExecPulse() {
           </div>
         </Card>
         <Card className="ex8 exr1" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests in the latest nightly run, split by type, category, initiative and team`}>
-          <ExecAutomation pyramid={au.pyramid} groups={au.groups} />
+          <ExecAutomation pyramid={au.pyramid} groups={au.groups} monthly={au.monthly} />
         </Card>
         <Card className="ex4 exr1" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>

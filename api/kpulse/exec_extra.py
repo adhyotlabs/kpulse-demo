@@ -120,7 +120,10 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
 
     groups = {k: group_tests(ran, k) for k in ("type", "category", "initiative", "team")}
     by_type = {r["k"]: r for r in groups["type"]}
-    automation = {"tests": auto["tests"], "pass_pct": auto["kpi"]["pass_pct"], "last_run": (last or {}).get("started"), "groups": groups,
+    ym = today.year * 12 + today.month - 1
+    months = [f"{(ym - i) // 12}-{(ym - i) % 12 + 1:02d}" for i in range(5, -1, -1)]  # last six months, oldest first
+    monthly = {"months": months, **{c: [sum(1 for t in ran if (t.get("category") or "regression") == c and (t.get("added") or "9999")[:7] <= m) for m in months] for c in ("smoke", "regression")}}
+    automation = {"monthly": monthly, "tests": auto["tests"], "pass_pct": auto["kpi"]["pass_pct"], "last_run": (last or {}).get("started"), "groups": groups,
                   "pyramid": [{"type": t, "count": by_type.get(t, {}).get("total", 0), "passed": by_type.get(t, {}).get("passed", 0), "failed": by_type.get(t, {}).get("failed", 0)} for t in PYRAMID]}
 
     # CI: scheduled and push jobs, 30 days
