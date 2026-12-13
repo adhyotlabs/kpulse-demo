@@ -27,8 +27,8 @@ app.add_middleware(CORSMiddleware, allow_origin_regex=settings.cors_origin_regex
 
 
 @app.middleware("http")
-async def read_only(request, call_next):  # the public demo: look, never write (chat is allowed; with no AI key it only says "not set up")
-    if request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path != "/api/chat":
+async def read_only(request, call_next):  # the public demo: look, never write (chat and comment mode are allowed; with no AI key it only says "not set up")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path != "/api/chat" and not request.url.path.startswith("/api/comments"):
         return JSONResponse({"detail": "This is a read-only demo of KPulse."}, status_code=403)
     return await call_next(request)
 

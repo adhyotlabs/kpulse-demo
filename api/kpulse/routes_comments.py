@@ -46,6 +46,8 @@ def list_comments(status: str = "all", page: str | None = None, app: str | None 
 def add_comment(body: CommentIn, session: Session = Depends(get_session), user: User = Depends(current_user)):
     if not body.text.strip():
         raise HTTPException(422, "write the comment")
+    if session.query(Comment).count() >= 500:  # demo: the page is public, so cap the table (ponytail: no per-IP rate limit)
+        raise HTTPException(429, "the demo is full of comments")
     c = Comment(person=user.username, **{**body.model_dump(), "text": body.text.strip()})
     session.add(c)
     session.commit()
