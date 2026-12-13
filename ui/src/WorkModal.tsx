@@ -48,7 +48,7 @@ export default function WorkModal({ item, onClose, onOpen, embed = false, page }
   const picker = usePick("wpick");  // the open ticket list is in the address: `?wpick=Tasks~status~done` or `?wpick=stage~<key>`
   const show = useShow();
   const box = useRef<HTMLDivElement>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(embed);  // in the Playground the panel starts closed: the chat is the point
   const [flow, setFlow] = useState(false);
   useEffect(() => setFlow(false), [item]);
   const [row, setRow] = useState<HTMLDivElement | null>(null);  // the modal's row: lists open on its right edge
@@ -83,7 +83,7 @@ export default function WorkModal({ item, onClose, onOpen, embed = false, page }
         <header className="mhead">
           {embed && <button className="chevb" aria-expanded={!collapsed} aria-label={collapsed ? "Expand" : "Collapse"} title={collapsed ? "Expand" : "Collapse"} onClick={() => setCollapsed(!collapsed)}>{collapsed ? "▸" : "▾"}</button>}
           <div className="tline one">
-            {w.kind === "initiative" && <><span className="part"><Icon name="Theme" size={18} /><GoLink className="crumb" title={`${w.theme_title ?? "Theme"}: see the whole theme`} href={href(`theme/${themeRef(w)}`)} onGo={() => onOpen(`theme/${themeRef(w)}`)}>{themeName(w.theme_title, w.theme_no)}</GoLink></span><span className="sep">|</span></>}
+            {w.kind === "initiative" && !embed && <><span className="part"><Icon name="Theme" size={18} /><GoLink className="crumb" title={`${w.theme_title ?? "Theme"}: see the whole theme`} href={href(`theme/${themeRef(w)}`)} onGo={() => onOpen(`theme/${themeRef(w)}`)}>{themeName(w.theme_title, w.theme_no)}</GoLink></span><span className="sep">|</span></>}
             {w.kind === "epic" && w.initiative && <>
               <span className="part"><Icon name="Theme" size={18} /><GoLink className="crumb" title={`${w.initiative.theme_title ?? "Theme"}: see the whole theme`} href={href(`theme/${themeRef(w.initiative)}`)} onGo={() => onOpen(`theme/${themeRef(w.initiative!)}`)}>{themeName(w.initiative.theme_title, w.initiative.theme_no)}</GoLink></span><span className="sep">|</span>
               <span className="part"><Icon name="Initiatives" size={18} /><GoLink className="crumb" href={href(`initiative/${w.initiative.key}`)} onGo={() => onOpen(`initiative/${w.initiative!.key}`)}>{w.initiative.title}</GoLink></span><span className="sep">|</span></>}

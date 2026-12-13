@@ -279,7 +279,7 @@ pre.log { margin: 0; padding: 12px 14px; background: var(--navy); color: #EAE4DC
 .dot { width: 7px; height: 7px; border-radius: 50%; margin-left: auto; background: #9A9A9A; }
 .dot.ok { background: #2E7D5B; } .dot.risk { background: #D9A400; } .dot.off { background: #B42318; } .dot.done { background: #3B3FB6; }
 .pgmain { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: calc(100vh - 64px); }
-.pgcol { width: 100%; max-width: 760px; margin: 0 auto; padding: 18px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; flex: 1; }
+.pgcol { width: 100%; max-width: 1040px; margin: 0 auto; padding: 18px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; flex: 1; }
 .pghello { margin: 12vh 0 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .pghello h2 { font-size: 30px; margin: 0; }
 .umsg { align-self: flex-end; max-width: 78%; background: #F4F0EA; padding: 11px 16px; border-radius: 18px; font-size: 16px; line-height: 1.5; white-space: pre-wrap; }
@@ -289,7 +289,7 @@ pre.log { margin: 0; padding: 12px 14px; background: var(--navy); color: #EAE4DC
 .thinking { color: var(--muted); } .thinking svg { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
 .pgcomposer { position: sticky; bottom: 0; background: linear-gradient(rgba(251, 249, 246, 0), var(--page) 28%); padding: 22px 0 14px; }
-.pgcol.wide { max-width: 960px; flex: none; }  /* the composer is wider than the conversation, like Claude */
+.pgcol.wide { max-width: 1040px; flex: none; }  /* the composer is wider than the conversation, like Claude */
 .composer { display: flex; align-items: flex-end; gap: 12px; border: 1px solid #DDD5CA; border-radius: 20px; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .07); padding: 10px 12px 10px 18px; }
 .composer:focus-within { border-color: var(--ink); }
 .composer textarea { border: 0; padding: 4px 0; min-height: 26px; line-height: 26px; max-height: 200px; width: 100%; resize: none; font-size: 16px; background: transparent; outline: none; display: block; }
