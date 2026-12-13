@@ -16,7 +16,7 @@ import "./theme.css";
 
 const router = createBrowserRouter([{
   path: "/", element: <Shell />, children: [
-    { index: true, element: <Navigate to="/initiatives" replace /> }, // demo: open on the richest page, not a new joiner's empty one
+    { index: true, element: <Navigate to="/exec" replace /> }, // demo: open on the richest page, not a new joiner's empty one
     { path: "initiatives", element: <Initiatives /> },
     { path: "dashboards", element: <Dashboards /> },
     { path: "automation", element: <Automation /> },
@@ -26,7 +26,7 @@ const router = createBrowserRouter([{
     { path: "settings/connections", element: <Connections /> },
     { path: "settings/sources", element: <DataSources /> },
     { path: "settings/teams", element: <Teams /> },
-    { path: "*", element: <Navigate to="/initiatives" replace /> },
+    { path: "*", element: <Navigate to="/exec" replace /> },
   ],
 }]);
 
