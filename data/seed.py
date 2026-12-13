@@ -79,12 +79,14 @@ def job_runs(repo, count, ok, event="push"):
     return sorted(out, key=lambda r: r["at"])
 
 
+OWNER = {"service-vm-api": "CORE", "service-vm-ui": "WEB", "service-docs": "VULN", "scan-worker": "SCAN", "postgres": "CORE", "edge-proxy": "WEB", "qa-automation": "Quality"}  # who owns what, so the team filter reaches CI and prod
 for repo, count, ok in [("service-vm-api", 26, 0.88), ("service-vm-ui", 21, 0.92), ("service-docs", 9, 0.95)]:
-    put("jobs", "job", f"{repo}/ci.yml", {"repo": repo, "file": "ci.yml", "name": "ci", "crons": [], "runs": job_runs(repo, count, ok)})
+    put("jobs", "job", f"{repo}/ci.yml", {"repo": repo, "file": "ci.yml", "name": "ci", "team": OWNER[repo], "crons": [], "runs": job_runs(repo, count, ok)})
 nightly = [r for r in rows("qa", "run") if r["event"] == "schedule" and int(r["run"]) >= 60]
 key = "qa-automation/staging-check.yml"
 job = json.loads(con.execute("select data from records where source='jobs' and key=?", (key,)).fetchone()[0])
 job["runs"] = [r for r in job["runs"] if not r["url"].endswith(tuple(f"/runs/{n}" for n in range(60, 70)))]  # rerun-safe
+job["team"] = OWNER["qa-automation"]
 job["runs"] += [{"result": "failure" if r["failed"] else "success", "at": r["started"], "url": r["url"], "event": "schedule"} for r in nightly]
 con.execute("update records set data=? where source='jobs' and key=?", (json.dumps(job), key))
 for sv in SERVICES:
@@ -147,11 +149,16 @@ for start, days, count, resolve in MONTHS:
 # ---- prod monitoring --------------------------------------------------------------------------------------------------------------
 for name, up, p95, inc, status in [("service-vm-api", 99.97, 182, 1, "up"), ("service-vm-ui", 99.99, 96, 0, "up"), ("service-docs", 99.82, 240, 2, "degraded"),
                                    ("scan-worker", 99.91, 1450, 1, "up"), ("postgres", 100.0, 8, 0, "up"), ("edge-proxy", 99.99, 22, 0, "up")]:
-    put("monitoring", "service", f"demo-{name}", {"service": name, "status": status, "uptime_30d": up, "p95_ms": p95, "incidents_30d": inc,
+    put("monitoring", "service", f"demo-{name}", {"service": name, "team": OWNER[name], "status": status, "uptime_30d": up, "p95_ms": p95, "incidents_30d": inc,
         "last_incident": iso(TODAY - timedelta(days=R.randint(2, 20)), 3) if inc else None})
 
 # the monitoring summary: sites watched, synthetic monitors run on them, issues those runs found (30 days), on-call alerts per week (oldest first)
-put("monitoring", "summary", "demo", {"sites": 14, "monitors": 168, "issues": 5, "alerts_weekly": [112, 98, 121, 104, 99, 108, 101, 95]})
+SHARE = {"CORE": (5, 56, 2, 37), "SCAN": (3, 38, 1, 20), "VULN": (2, 22, 0, 10), "WEB": (3, 40, 2, 25), "Quality": (1, 12, 0, 8)}  # sites, monitors, issues, % of alerts
+ALERTS = [112, 98, 121, 104, 99, 108, 101, 95]  # alerts to on-call per week, oldest first; split by team below
+by_team = {t: {"sites": v[0], "monitors": v[1], "issues": v[2], "alerts_weekly": [a * v[3] // 100 for a in ALERTS]} for t, v in SHARE.items()}
+for i, a in enumerate(ALERTS):
+    by_team["CORE"]["alerts_weekly"][i] += a - sum(t["alerts_weekly"][i] for t in by_team.values())  # the rounding lands on CORE
+put("monitoring", "summary", "demo", {"by_team": by_team})
 
 # ---- AWS spend by service, category (compute / storage / network) and owner, June to November ------------------------------------
 LINES = [("EC2", "compute", "SCAN", 5200), ("EKS", "compute", "SRE", 3900), ("Lambda", "compute", "WEB", 700), ("S3", "storage", "CORE", 1500), ("EBS", "storage", "SRE", 1100),

@@ -18,10 +18,12 @@ def teams_under(people: list[dict], director: str = "", em: str = "", team: str 
             for t in e["teams"] if not team or t == team}
 
 
-def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None, commits: list[dict] | None = None, prod_summary: dict | None = None) -> dict:
+def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None, commits: list[dict] | None = None, prod_summary: dict | None = None, deploys: list[dict] | None = None) -> dict:
     team_of = {p["username"]: p.get("team") for p in people}
     mine = lambda t: teams is None or t in teams  # noqa: E731
     tickets = [t for t in tickets if mine(t.get("team"))]
+    svc_team = {x["service"]: x.get("team") for x in services}
+    services = [x for x in services if mine(x.get("team"))]  # prod, incidents and monitoring follow the team filter too
     since = (today - timedelta(days=30)).isoformat()
 
     # bugs: external = a customer reported it (label customer:<name>); escape rate = share of the last 90 days' bugs that were external
@@ -83,17 +85,23 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
                   "pyramid": [{"type": t, "count": by_type.get(t, {}).get("total", 0), "passed": by_type.get(t, {}).get("passed", 0), "failed": by_type.get(t, {}).get("failed", 0)} for t in PYRAMID]}
 
     # CI: scheduled and push jobs, 30 days
-    jobs = [{"name": j["name"], "repo": j["repo"], "runs": j["runs"]} for j in auto["jobs"] if j["runs"]]
+    jobs = [{"name": j["name"], "repo": j["repo"], "runs": j["runs"]} for j in auto["jobs"] if j["runs"] and mine(j.get("team"))]
     all_runs = sorted((r for j in jobs for r in j["runs"]), key=lambda r: r["at"])
     ci = {"runs": len(all_runs), "green_pct": rate(sum(r["result"] == "success" for r in all_runs), len(all_runs)),
           "failed": sum(r["result"] != "success" for r in all_runs),
           "by_job": [{"name": f"{j['repo']} · {j['name']}", "runs": len(j["runs"]), "failed": sum(r["result"] != "success" for r in j["runs"]), "green_pct": rate(sum(r["result"] == "success" for r in j["runs"]), len(j["runs"]))} for j in jobs],
           "weakest": min(({"name": j["name"], "repo": j["repo"], "green_pct": rate(sum(r["result"] == "success" for r in j["runs"]), len(j["runs"]))} for j in jobs), key=lambda j: j["green_pct"], default=None),
           "latest": [r["result"] for r in all_runs[-24:]], "deploys": auto["kpi"]["deploys"], "deploy_green_pct": auto["kpi"]["green_pct"]}
+    if teams is not None and deploys is not None:
+        main = [d for d in deploys if d["ref"] == "main" and d["at"][:10] >= since and mine(svc_team.get(d["service"]))]
+        ci["deploys"], ci["deploy_green_pct"] = sum(d["ok"] for d in main), rate(sum(d["ok"] for d in main), len(main))
 
     # prod monitoring
     up = [s["uptime_30d"] for s in services if s.get("uptime_30d") is not None]
-    prod = {"summary": prod_summary, "uptime_pct": round(sum(up) / len(up), 2) if up else None, "incidents": sum(s.get("incidents_30d", 0) for s in services),
+    sm = [v for t, v in ((prod_summary or {}).get("by_team") or {}).items() if mine(t)]
+    summary = {"sites": sum(v["sites"] for v in sm), "monitors": sum(v["monitors"] for v in sm), "issues": sum(v["issues"] for v in sm),
+               "alerts_weekly": [sum(col) for col in zip(*(v["alerts_weekly"] for v in sm))]} if sm else None
+    prod = {"summary": summary, "uptime_pct": round(sum(up) / len(up), 2) if up else None, "incidents": sum(s.get("incidents_30d", 0) for s in services),
             "services": sorted(({k: s.get(k) for k in ("service", "status", "uptime_30d", "p95_ms", "incidents_30d")} for s in services), key=lambda s: (s["status"] == "up", s["service"]))}
 
     # health score: the plain average of three percentages an executive already recognises

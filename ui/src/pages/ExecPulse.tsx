@@ -117,7 +117,8 @@ export default function ExecPulse() {
             </div>
           </div>
         </Card>
-        <Card className="ex4" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${ci.runs} runs`} line={`${ci.deploys} staging deploys, ${pct(ci.deploy_green_pct)} green, last 30 days`}>
+        <Card className="ex4" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${ci.runs} runs`} line={ci.runs ? `${ci.deploys} staging deploys, ${pct(ci.deploy_green_pct)} green, last 30 days` : "last 30 days"}>
+          {!ci.runs ? <div className="k" style={{ padding: "24px 0" }}>No CI jobs belong to the teams selected.</div> : (
           <div className="fill" style={{ justifyContent: "flex-start", gap: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
               <div role="img" aria-label={`${ci.runs - ci.failed} of ${ci.runs} runs green, ${ci.failed} failed`}
@@ -139,9 +140,10 @@ export default function ExecPulse() {
                 </div>))}
             </div>
           </div>
-        </Card>
-        <Card className="ex4" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
-          line={`${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} incidents, last 30 days`}>
+          )}
+</Card>
+        <Card className="ex4" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={prod.services.length ? `${prod.services.length - bad} of ${prod.services.length} healthy` : "No services"}
+          line={prod.services.length ? `${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} {prod.incidents === 1 ? "incident" : "incidents"}, last 30 days` : "none owned by the teams selected"}>
           {prod.summary && (() => {
             const m = prod.summary, w = m.alerts_weekly, last = w[w.length - 1] ?? 0, before = w[w.length - 2], maxW = Math.max(1, ...w);
             const delta = before ? Math.round((100 * (last - before)) / before) : null;

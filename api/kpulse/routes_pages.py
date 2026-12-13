@@ -155,5 +155,5 @@ def exec_pulse(director: str = "", em: str = "", team: str = "", session: Sessio
                            records(session, "plane", "ticket"), records(session, "gitea", "commit"), today())
     extra = exec_extra(automation_of(session, director, em, team), records(session, "plane", "ticket"), people, records(session, "agentusage", "usage"),
                        records(session, "monitoring", "service"), views.OPEN, today(), teams_under(people, director, em, team), records(session, "gitea", "commit"),
-                       next(iter(records(session, "monitoring", "summary")), None))
+                       next(iter(records(session, "monitoring", "summary")), None), records(session, "deploys", "deploy"))
     return {**out, **extra, "org": views.org_tree(people), "synced_at": synced_at(session, "finance", "people", "customers", "planning", "plane", "gitea")}

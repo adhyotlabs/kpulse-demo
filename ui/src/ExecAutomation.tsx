@@ -36,20 +36,23 @@ export default function ExecAutomation({ pyramid, groups }: { pyramid: Layer[]; 
             {BY.map(([k, l]) => <button key={k} aria-pressed={by === k} aria-label={l} title={l} onClick={() => setBy(k)}><Ic n={ICON_OF[k]} /></button>)}
           </span>
         </div>
-        <table className="itable" style={{ width: "100%" }}>
-          <thead><tr><th style={{ textAlign: "left" }}>{BY.find(([k]) => k === by)![1]}</th><th style={{ textAlign: "left", width: "30%" }}>Tests</th>{["Passed", "Failed"].map((h) => <th key={h} style={{ textAlign: "right" }}>{h}</th>)}<th style={{ textAlign: "left", width: "26%" }}>Pass rate</th></tr></thead>
-          <tbody>{groups[by].map((r) => {
-            const pass = r.total ? Math.round((100 * r.passed) / r.total) : 0, max = Math.max(1, ...groups[by].map((g) => g.total));
-            return (
-              <tr key={r.k}><td>{label(by, r.k)}</td>
-                <td><div style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="wbar" style={{ flex: 1, height: 8 }}><span className="wfill" style={{ width: `${(100 * r.total) / max}%`, background: "#4F46E5" }} /></span><b style={{ minWidth: 30, textAlign: "right" }}>{r.total}</b></div></td>
-                <td style={{ textAlign: "right", color: GREEN }}>{r.passed}</td><td style={{ textAlign: "right", color: r.failed ? RED : undefined }}>{r.failed || "–"}</td>
-                <td><div style={{ display: "flex", alignItems: "center", gap: 8 }} title={`${r.passed} passed, ${r.failed} failed, ${r.skipped} skipped`}>
-                  <span style={{ flex: 1, height: 8, borderRadius: 4, overflow: "hidden", display: "flex", background: "#EDE8E0" }}>
-                    <span style={{ flex: r.passed, background: GREEN }} /><span style={{ flex: r.failed, background: RED }} /><span style={{ flex: r.skipped, background: "#CFC8BC" }} /></span>
-                  <b style={{ color: tone(pass), minWidth: 34, textAlign: "right" }}>{pass}%</b></div></td></tr>);
-          })}</tbody>
-        </table>
+        {(() => {
+          const rows = groups[by], max = Math.max(1, ...rows.map((g) => g.total));
+          return (<>
+            <div className="wscroll fixedrows" style={{ height: 6 * 34 }}>
+              {rows.map((r) => (
+                <div className="wrow" key={r.k} style={{ cursor: "default", height: 34 }} title={`${r.passed} passed, ${r.failed} failed, ${r.skipped} skipped`}>
+                  <span className="wl rowmain" style={{ width: 120 }}>{label(by, r.k)}</span>
+                  <b className="wn" style={{ width: 44 }}>{r.total}</b>
+                  <span className="wbar" style={{ height: 10 }}><span className="wfill" style={{ width: `${(100 * r.total) / max}%` }}>
+                    {([[r.passed, GREEN], [r.failed, RED], [r.skipped, AMBER]] as [number, string][]).filter(([n]) => n > 0).map(([n, c], i) => <span key={i} style={{ flex: n, background: c }} />)}</span></span>
+                </div>))}
+            </div>
+            <div className="wlegend"><span>Bars show the result:</span><span><i style={{ background: GREEN }} />Passed</span><span><i style={{ background: RED }} />Failed</span><span><i style={{ background: AMBER }} />Skipped</span></div>
+            <div className="row" style={{ borderTop: "1px solid var(--line-2)", marginTop: 10, paddingTop: 8, flexWrap: "nowrap" }}>
+              <span className="k">Total test results</span><b style={{ marginLeft: "auto" }}>{rows.reduce((n, r) => n + r.total, 0)}</b>
+            </div></>);
+        })()}
       </div>
       <div role="img" aria-label={`Test pyramid: ${pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`}>
         <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>Test pyramid, by type</div>
