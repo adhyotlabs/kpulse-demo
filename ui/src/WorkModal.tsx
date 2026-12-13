@@ -10,6 +10,7 @@ import { Icon } from "./Icons";
 import { LinksBar } from "./LinksBar";
 import { FlowView } from "./FlowView";
 import { CodeWidget, type Code } from "./CodeWidget";
+import Playbook from "./Playbook";
 import { AutomationWidget, GroupWidget, TicketPanel, drill, usePick, useShow, type Group, type Tk } from "./Widgets";
 import { useComments } from "./Comments";
 import { useApi } from "./useApi";
@@ -48,6 +49,7 @@ export default function WorkModal({ item, onClose, onOpen, embed = false, page }
   const picker = usePick("wpick");  // the open ticket list is in the address: `?wpick=Tasks~status~done` or `?wpick=stage~<key>`
   const show = useShow();
   const box = useRef<HTMLDivElement>(null);
+  const [playbook, setPlaybook] = useState(false);
   const [collapsed, setCollapsed] = useState(embed);  // in the Playground the panel starts closed: the chat is the point
   const [flow, setFlow] = useState(false);
   useEffect(() => setFlow(false), [item]);
@@ -92,6 +94,7 @@ export default function WorkModal({ item, onClose, onOpen, embed = false, page }
                 ? <a className="tlink" href={planUrl(w.plane, w.plan_key)} target="_blank" rel="noopener noreferrer" title="Open in Plane">{w.title}</a>
                 : w.title}{w.kind === "theme" && w.theme_no ? ` (Theme-${w.theme_no})` : ""}</h2></span>
             {(w.state || w.status) && <span className="part"><span className={`pill ${statusClass(w.status)}`} title="The initiative's state in Plane">{w.state || statusLabel(w.status!)}</span></span>}
+            {embed && w.kind === "initiative" && <span className="part"><button className="pill" aria-expanded={playbook} title="The initiative's four phases and what each delivers" onClick={() => setPlaybook(!playbook)} style={{ background: playbook ? "#4338ca" : "#eceafb", color: playbook ? "#fff" : "#4338ca", border: 0, cursor: "pointer", font: "inherit", fontSize: 12, fontWeight: 600 }}>Playbook</button></span>}
           </div>
           <div className="row" style={{ flexWrap: "nowrap" }}>
             {w.suggested && <span className="k" title="KPulse's own read of the tickets and numbers">KPulse thinks: {statusLabel(w.suggested).toLowerCase()}</span>}
@@ -100,6 +103,7 @@ export default function WorkModal({ item, onClose, onOpen, embed = false, page }
               : <button className="btn iconb" onClick={onClose} aria-label="Close" title="Close (Esc)"><Icon name="Close" size={18} /></button>}
           </div>
         </header>
+        {embed && playbook && w.kind === "initiative" && <Playbook initiative={w.key} />}
         {!(embed && collapsed) && <LinksBar links={w.links ?? {}} onFlow={w.flow ? () => setFlow(true) : undefined} />}
         {flow && w.flow && <FlowView code={w.flow} doc={w.links?.Design} onClose={() => setFlow(false)} />}
         {!(embed && collapsed) && <div className="mbody">
