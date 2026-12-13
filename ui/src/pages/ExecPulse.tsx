@@ -13,8 +13,8 @@ export type Data = {
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
   automation: { tests: number; pass_pct: number | null; last_run: string | null; pyramid: { type: string; count: number }[] };
-  ci: { runs: number; failed: number; green_pct: number | null; by_job: { name: string; runs: number; failed: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
-  prod: { uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
+  ci: { runs: number; failed: number; deploy_green_pct: number | null; green_pct: number | null; by_job: { name: string; runs: number; failed: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
+  prod: { summary: { sites: number; monitors: number; issues: number; alerts_weekly: number[] } | null; uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
   org: Org; synced_at: string | null;
 };
 
@@ -117,7 +117,7 @@ export default function ExecPulse() {
             </div>
           </div>
         </Card>
-        <Card className="ex4" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
+        <Card className="ex4" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${ci.runs} runs`} line={`${ci.deploys} staging deploys, ${pct(ci.deploy_green_pct)} green, last 30 days`}>
           <div className="fill" style={{ justifyContent: "flex-start", gap: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
               <div role="img" aria-label={`${ci.runs - ci.failed} of ${ci.runs} runs green, ${ci.failed} failed`}
@@ -125,9 +125,9 @@ export default function ExecPulse() {
                 <div style={{ width: 78, height: 78, borderRadius: "50%", background: "#fff", display: "grid", placeItems: "center", textAlign: "center", lineHeight: 1.1 }}>
                   <div><b style={{ fontSize: 18 }}>{pct(ci.green_pct)}</b><div className="k" style={{ fontSize: 10 }}>green</div></div></div></div>
               <div className="fill" style={{ gap: 8 }}>
-                <div><b style={{ fontSize: 22 }}>{ci.runs}</b> <span className="k">runs</span></div>
                 <div><b style={{ fontSize: 22, color: RED }}>{pct(ci.green_pct == null ? null : 100 - ci.green_pct)}</b> <span className="k">failed</span></div>
-                <div className="k" style={{ fontSize: 12 }}>{ci.failed} failed runs, from any CI/CD failure</div>
+                <div><b style={{ fontSize: 22 }}>{ci.failed}</b> <span className="k">failed runs</span></div>
+                <div className="k" style={{ fontSize: 12 }}>from any CI/CD failure</div>
               </div>
             </div>
             <div>
@@ -142,6 +142,24 @@ export default function ExecPulse() {
         </Card>
         <Card className="ex4" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
           line={`${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} incidents, last 30 days`}>
+          {prod.summary && (() => {
+            const m = prod.summary, w = m.alerts_weekly, last = w[w.length - 1] ?? 0, before = w[w.length - 2], maxW = Math.max(1, ...w);
+            const delta = before ? Math.round((100 * (last - before)) / before) : null;
+            const box = (label: string, v: ReactNode, sub: ReactNode, extra?: ReactNode) => (
+              <div style={{ background: "var(--line-2)", borderRadius: 10, padding: "10px 12px", minWidth: 0 }}>
+                <div className="k" style={{ fontSize: 12 }}>{label}</div><div style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 600, lineHeight: 1.15 }}>{v}</div>
+                <div className="k" style={{ fontSize: 11 }}>{sub}</div>{extra}
+              </div>);
+            return (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                {box("Sites", m.sites, "monitored")}
+                {box("Monitors", m.monitors, `across all ${m.sites} sites`)}
+                {box("Issues", m.issues, "found by the runs, 30 days")}
+                {box("Alerts", last, <>to on-call, last week{delta != null && <b style={{ color: delta > 0 ? RED : GREEN }}> {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}%</b>}</>,
+                  <div role="img" aria-label={`Alerts per week, oldest first: ${w.join(", ")}`} style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 22, marginTop: 4 }}>
+                    {w.map((n, i) => <span key={i} title={`${n} alerts`} style={{ flex: 1, height: `${(100 * n) / maxW}%`, background: i === w.length - 1 ? INDIGO : "#C7C2F5", borderRadius: 2 }} />)}</div>)}
+              </div>);
+          })()}
           <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "space-evenly", gap: "8px 12px" }}>
             {prod.services.map((s) => (
               <div key={s.service} title={`${s.status} · p95 ${s.p95_ms} ms`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, minWidth: 0 }}>

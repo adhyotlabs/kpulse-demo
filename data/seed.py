@@ -147,6 +147,9 @@ for name, up, p95, inc, status in [("service-vm-api", 99.97, 182, 1, "up"), ("se
     put("monitoring", "service", f"demo-{name}", {"service": name, "status": status, "uptime_30d": up, "p95_ms": p95, "incidents_30d": inc,
         "last_incident": iso(TODAY - timedelta(days=R.randint(2, 20)), 3) if inc else None})
 
+# the monitoring summary: sites watched, synthetic monitors run on them, issues those runs found (30 days), on-call alerts per week (oldest first)
+put("monitoring", "summary", "demo", {"sites": 14, "monitors": 168, "issues": 27, "alerts_weekly": [11, 8, 13, 9, 10, 7, 9, 6]})
+
 # ---- AWS spend by service, category (compute / storage / network) and owner, June to November ------------------------------------
 LINES = [("EC2", "compute", "SCAN", 5200), ("EKS", "compute", "SRE", 3900), ("Lambda", "compute", "WEB", 700), ("S3", "storage", "CORE", 1500), ("EBS", "storage", "SRE", 1100),
          ("RDS", "storage", "CORE", 3300), ("CloudFront", "network", "WEB", 900), ("NAT gateway", "network", "DEVOPS", 1300), ("Data transfer", "network", "SCAN", 1800)]

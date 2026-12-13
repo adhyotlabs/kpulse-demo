@@ -18,7 +18,7 @@ def teams_under(people: list[dict], director: str = "", em: str = "", team: str 
             for t in e["teams"] if not team or t == team}
 
 
-def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None, commits: list[dict] | None = None) -> dict:
+def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None, commits: list[dict] | None = None, prod_summary: dict | None = None) -> dict:
     team_of = {p["username"]: p.get("team") for p in people}
     mine = lambda t: teams is None or t in teams  # noqa: E731
     tickets = [t for t in tickets if mine(t.get("team"))]
@@ -85,7 +85,7 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
 
     # prod monitoring
     up = [s["uptime_30d"] for s in services if s.get("uptime_30d") is not None]
-    prod = {"uptime_pct": round(sum(up) / len(up), 2) if up else None, "incidents": sum(s.get("incidents_30d", 0) for s in services),
+    prod = {"summary": prod_summary, "uptime_pct": round(sum(up) / len(up), 2) if up else None, "incidents": sum(s.get("incidents_30d", 0) for s in services),
             "services": sorted(({k: s.get(k) for k in ("service", "status", "uptime_30d", "p95_ms", "incidents_30d")} for s in services), key=lambda s: (s["status"] == "up", s["service"]))}
 
     # health score: the plain average of three percentages an executive already recognises
