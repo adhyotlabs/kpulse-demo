@@ -1,0 +1,15 @@
+# On the Kpal prod box: joins the edge network so Caddy can reach it as kpulse-demo:8000.
+services:
+  kpulse-demo:
+    build: ..
+    container_name: kpulse-demo
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 200
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge]
+networks:
+  edge:
+    name: kpal-edge
+    external: true

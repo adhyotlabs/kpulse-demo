@@ -1,0 +1,150 @@
+"""One endpoint per page; each calls one function in views.py."""
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from kpulse import views
+from kpulse.agent_usage import agent_usage
+from kpulse.work_queue import with_waves
+from kpulse.config import settings
+from kpulse.auth import User, current_user
+from kpulse.db import Blocker, Record, Update, get_session, records
+from kpulse.sources import utc
+from kpulse.sources.deploys import PROD_SERVICES
+router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
+
+
+def synced_at(session: Session, *sources: str):
+    """The oldest sync among the sources a page uses ("synced N min ago")."""
+    latest = (select(Record.source, func.max(Record.synced_at).label("t"))
+              .where(Record.source.in_(sources)).group_by(Record.source).subquery())
+    return utc(session.scalar(select(func.min(latest.c.t))))
+
+
+def today() -> date:
+    return date.today()
+
+
+def plane_base() -> str:
+    return f"{settings.plane_public_url}/{settings.plane_workspace}"
+
+def release_links(session: Session) -> dict:
+    """PLAN-n -> the links in that initiative's release doc (wiki)."""
+    return {r.key: r.data["links"] for r in session.scalars(select(Record).where(Record.source == "outline", Record.kind == "release"))}
+
+def release_flow(session: Session, item: dict) -> str | None:
+    """The initiative's sequence diagram (Mermaid text), from its design doc."""
+    if item.get("kind") != "initiative" or not item.get("plan_key"):
+        return None
+    r = session.scalar(select(Record).where(Record.source == "outline", Record.kind == "release", Record.key == item["plan_key"]))
+    return r.data.get("flow") if r else None
+
+def plan_links(session: Session) -> dict:
+    return {r.key: r.data["key"] for r in session.scalars(select(Record).where(Record.source == "plane", Record.kind == "planlink"))}
+
+@router.get("/initiatives")
+def initiatives(session: Session = Depends(get_session)):
+    roles = next(iter(records(session, "planning", "team_roles")), {})
+    out = views.initiatives_table(records(session, "planning", "quarter"), records(session, "planning", "initiative"),
+                                  records(session, "plane", "epic"), records(session, "plane", "ticket"),
+                                  records(session, "people", "person"), roles, today(), plan_links(session))
+    return {**out, "plane": plane_base(), "synced_at": synced_at(session, "planning", "plane")}
+
+@router.get("/plane")
+def plane():
+    return {"url": plane_base()}
+
+@router.get("/dashboard")
+def dashboard(session: Session = Depends(get_session)):
+    out = views.dashboard(records(session, "planning", "quarter"), records(session, "planning", "initiative"),
+                          records(session, "plane", "epic"), records(session, "plane", "ticket"), today(), plan_links(session))
+    return {**out, "plane": plane_base(), "synced_at": synced_at(session, "planning", "plane")}
+
+@router.get("/automation")
+def automation(director: str = "", em: str = "", team: str = "", session: Session = Depends(get_session)):
+    people = records(session, "people", "person")
+    out = views.automation(records(session, "qa", "run"), records(session, "qa", "test"), records(session, "gitea", "pr"),
+                           records(session, "gitea", "commit"), people, records(session, "deploys", "deploy"), records(session, "jobs", "job"), today(), director, em, team)
+    return {**out, "agents": agent_usage(records(session, "agentusage", "usage"), today()), "prod_services": list(PROD_SERVICES), "gitea": settings.gitea_public_url, "org": views.org_tree(people), "synced_at": synced_at(session, "qa", "gitea", "deploys", "jobs")}
+
+def blockers_of(session: Session) -> dict:
+    return {b.ticket: {"text": b.text, "by": b.by, "at": utc(b.at)} for b in session.query(Blocker)}
+
+def chat_of(session: Session, who: str) -> dict:
+    status = next(iter(records(session, "chat", "status")), {})
+    return {"connected": bool(status.get("connected")),
+            "week": next((w for w in records(session, "chat", "week") if w.get("username") == who), None)}
+
+@router.get("/people/{username}/work")
+def person_work(username: str, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    who = user.username if username == "me" else username
+    roles = next(iter(records(session, "planning", "team_roles")), {})
+    out = views.person_work(who, records(session, "planning", "quarter"), records(session, "planning", "initiative"), records(session, "plane", "epic"),
+                            records(session, "plane", "ticket"), records(session, "gitea", "pr"), records(session, "people", "person"), roles,
+                            records(session, "plane", "sprint"), today(), plan_links(session), chat_of(session, who), blockers_of(session))
+    if out is None:
+        raise HTTPException(404, f"nobody called {who}")
+    return {**out, "plane": plane_base(), "gitea": f"{settings.gitea_public_url}/kpal", "chat_url": f"{settings.mattermost_public_url}/kpal",
+            "synced_at": synced_at(session, "people", "plane", "gitea", "chat")}
+
+@router.get("/teams")
+def teams(session: Session = Depends(get_session)):
+    return views.team_list(records(session, "people", "person"))
+
+@router.get("/teams/{team}")
+def team(team: str, session: Session = Depends(get_session)):
+    out = views.team_status(team, records(session, "people", "person"), records(session, "plane", "ticket"),
+                            records(session, "plane", "sprint"), today())
+    if out is None:
+        raise HTTPException(404, f"no team called {team}")
+    return {**out, "synced_at": synced_at(session, "people", "plane")}
+
+@router.get("/work/{kind}/{key}")
+def work(kind: str, key: str, session: Session = Depends(get_session)):
+    roles = next(iter(records(session, "planning", "team_roles")), {})
+    out = views.work_item(kind, key, records(session, "planning", "quarter"), records(session, "planning", "initiative"),
+                          records(session, "plane", "epic"), records(session, "plane", "ticket"),
+                          records(session, "people", "person"), roles, today(), plan_links(session), release_links(session))
+    if out is None:
+        raise HTTPException(404, "no such initiative or epic")
+    code = views.code_of(out["tickets"], records(session, "gitea", "pr"), records(session, "gitea", "commit"), today(), f"{settings.gitea_public_url}")
+    return {**out, "flow": release_flow(session, out), "tickets": with_waves(out["tickets"], settings.agent_usage_path), "code": code, "plane": plane_base(), "synced_at": synced_at(session, "planning", "plane")}
+
+@router.get("/dashboards/sprint")
+def sprint(team: str = "", session: Session = Depends(get_session)):
+    out = views.sprint_dashboard(records(session, "plane", "ticket"), records(session, "plane", "sprint"),
+                                 records(session, "plane", "epic"), today(), team)
+    return {**out, "synced_at": synced_at(session, "plane")}
+
+
+@router.get("/status/{username}")
+def status(username: str, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    who = user.username if username == "me" else username
+    ups = [{"done": u.done, "next": u.next, "blocked": u.blocked, "at": utc(u.posted_at), "posted_ok": u.posted_ok}
+           for u in session.scalars(select(Update).where(Update.person == who).order_by(Update.posted_at.desc()).limit(5))]
+    people = records(session, "people", "person")
+    if who == user.username and all(p["username"] != who for p in people):
+        # signed in but not in People yet (joined after the daily sync): a welcome page, not an error
+        people = [*people, {"username": who, "name": user.name or who, "title": None, "team": None, "manager": None,
+                            "company": None, "joined": today().isoformat()}]
+    out = views.my_status(who, people, records(session, "plane", "ticket"), ups,
+                          records(session, "plane", "sprint"), today())
+    if out is None:
+        raise HTTPException(404, f"nobody called {who}")
+    return {**out, "synced_at": synced_at(session, "people", "plane")}
+
+
+@router.get("/people")
+def people(session: Session = Depends(get_session)):
+    return records(session, "people", "person")
+
+
+@router.get("/exec")
+def exec_pulse(session: Session = Depends(get_session)):
+    out = views.exec_pulse(records(session, "finance", "month"), records(session, "finance", "cash"),
+                           records(session, "people", "person"), records(session, "customers", "customer"),
+                           records(session, "planning", "initiative"), records(session, "planning", "quarter"),
+                           records(session, "plane", "ticket"), records(session, "gitea", "commit"), today())
+    return {**out, "synced_at": synced_at(session, "finance", "people", "customers", "planning", "plane", "gitea")}

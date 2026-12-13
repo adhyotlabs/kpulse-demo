@@ -1,0 +1,7 @@
+ui/node_modules
+ui/dist
+api/.venv
+**/__pycache__
+*.db
+!data/demo.db
+.git

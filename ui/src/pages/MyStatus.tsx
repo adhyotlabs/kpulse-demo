@@ -1,0 +1,322 @@
+import { useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { GoLink, itemHref } from "../links";
+import { del, get, patch, post, put } from "../api";
+import { Loading, Page, useMe, useViewAs } from "../Shell";
+import { day, statusClass, statusLabel, teamName, time } from "../format";
+import { TicketKey, planUrl, usePlane } from "../Plane";
+import { useApi } from "../useApi";
+import { Icon } from "../Icons";
+import { usePeople } from "../usePeople";
+import type { Tk } from "../Widgets";
+import WorkModal from "../WorkModal";
+
+type Person = { username: string; name: string; title: string; team: string; manager: string; joined: string };
+type Update = { done: string; next: string; blocked: string; at: string; posted_ok: boolean };
+type TeamRow = { team: string; people: number; lead: string | null; companies: Record<string, number> };
+type Data = { person: Person; manager: Person | null; team: string; sprint: { name: string; goal: string } | null; is_new: boolean; updates: Update[]; synced_at: string | null };
+type Member = { person: Person; ticket: unknown };
+type Init = { key: string; text: string; short: string; theme_no: number | null; quarter: string; status: string | null; plan_key: string | null; teams: string[]; why: string[] };
+type PR = { repo: string; number: number; title: string; state: string; ci: string | null; ticket: string | null; reviewers: string[]; updated: string | null };
+type Run = { repo: string; number: number; title: string; ci: string; ticket: string | null };
+type Action = { id: number; person: string; text: string; created_by: string; done: boolean; created_at: string };
+type Chat = { connected: boolean; total: number; channels: { name: string; count: number }[]; latest: { channel: string; at: string; text: string; id: string }[] };
+type Blocker = { text: string; by: string; at: string };
+type Work = { chat: Chat; chat_url: string; initiatives: Init[]; sprint: { name: string } | null; sprint_tickets: Tk[]; attention: (Tk & { reasons: string[] })[]; blocked: (Tk & { blocked_by: Blocker | null })[]; prs: PR[];
+  ci: { passed: number; failed: number; running: number; total: number; pass_pct: number | null; runs: Run[] }; plane: string; gitea: string };
+
+const first = (name: string) => name.split(" ")[0];
+
+/** A small filled star after the team manager's name (the pill's tooltip says what it means). */
+const ManagerStar = () => (
+  <svg width="12" height="12" viewBox="0 0 20 20" role="img" aria-label="Manager of the team" style={{ marginLeft: 5, marginTop: -1 }}>
+    <path d="M10 1.6l2.5 5.4 5.9.7-4.4 4 1.2 5.8L10 14.6 4.8 17.5 6 11.7 1.6 7.7l5.9-.7z" fill="currentColor" />
+  </svg>);
+
+export default function MyStatus() {
+  const { username = "me" } = useParams();
+  const nav = useNavigate();
+  const me = useMe();
+  const { user: viewAs } = useViewAs();
+  const target = username === "me" && viewAs ? viewAs : username;  // "me" means whoever you are viewing as
+  const { name } = usePeople();
+  const [params, setParams] = useSearchParams();
+  const item = params.get("item");  // an initiative opened from a widget: the panel opens right here, on this page
+  const openItem = (it: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("item", it); return n; });
+  const closeItem = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("item"); return n; });
+  const { data, error, reload } = useApi<Data>(`/api/status/${target}`);
+  const work = useApi<Work>(`/api/people/${target}/work`);
+  const teams = useApi<TeamRow[]>("/api/teams");
+  const plane = usePlane();
+  const [menu, setMenu] = useState(false);
+  const team = params.get("team") ?? data?.team ?? "";
+  const members = useApi<{ members: Member[] }>(team ? `/api/teams/${encodeURIComponent(team)}` : null);
+  if (!data) return <Page title="My Status"><Loading error={error} /></Page>;
+  const mine = target === "me" || target === me?.username;
+  const p = data.person;
+
+  const chooseTeam = async (t: string) => {
+    setMenu(false);
+    try {
+      const r = await get<{ members: Member[] }>(`/api/teams/${encodeURIComponent(t)}`);
+      const lead = teams.data?.find((x) => x.team === t)?.lead;
+      const mem = r.members.map((m) => m.person.username);
+      const ctx = viewAs ?? me?.username;  // the context you are in: pick the team's page for that person if they are in it
+      const who = ctx && mem.includes(ctx) ? (viewAs ? ctx : "me") : mem.includes(lead ?? "") ? lead! : mem[0] ?? "me";
+      nav(`/status/${who}?team=${encodeURIComponent(t)}`);
+    } catch { /* the menu just closes; the page stays where it was */ }
+  };
+  const lead = teams.data?.find((t) => t.team === team)?.lead;  // the team's manager: shown first, with a star
+  const ctxUser = viewAs ?? me?.username;
+  const rank = (u: string) => (u === lead ? 0 : u === ctxUser ? 1 : 2);
+  const people = [...(members.data?.members ?? [])].map((m) => m.person).sort((a, b) => rank(a.username) - rank(b.username) || first(a.name).localeCompare(first(b.name)));
+  const here = (u: string) => u === target || (target === "me" && u === me?.username);
+
+  return (
+    <Page title={mine ? "My Status" : p.name} wide>
+      <div className="row" style={{ gap: 8, position: "relative" }}>
+        <span className="qmenu">
+          <button className="btn" style={{ minHeight: 34, fontWeight: 600, fontSize: 14 }} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <span className="k" style={{ fontSize: 12, letterSpacing: ".06em", marginRight: 8 }}>TEAM</span>{teamName(team)} ▾</button>
+          {menu && (
+            <div role="menu" className="fmenu" style={{ width: 260, maxHeight: 360, overflowY: "auto" }}>
+              <div className="k" style={{ fontSize: 12, letterSpacing: ".06em", padding: "4px 10px" }}>ALL TEAMS · {teams.data?.length ?? 0}</div>
+              {(teams.data ?? []).map((t) => (
+                <button key={t.team} role="menuitemradio" aria-checked={team === t.team} style={{ display: "flex" }} onClick={() => chooseTeam(t.team)}>
+                  {team === t.team ? "✓ " : ""}{teamName(t.team)}<span className="k" style={{ marginLeft: "auto", fontSize: 13 }}>{t.people}</span></button>))}
+            </div>)}
+        </span>
+        <span className="vr" />
+        {people.map((m) => (
+          <Link key={m.username} to={`/status/${m.username === me?.username && !viewAs ? "me" : m.username}?team=${encodeURIComponent(team)}`} className="whopill" aria-current={here(m.username)} title={`${m.name} · ${m.title}${m.username === lead ? " · manager of the team" : ""}`}>
+            {first(m.name)}{m.username === lead && <ManagerStar />}{m.username === ctxUser ? " (you)" : ""}</Link>))}
+      </div>
+
+      {mine && data.is_new && (
+        <section className="card" style={{ background: "#2A2420", borderColor: "#2A2420", color: "#fff" }}>
+          <h2 className="display" style={{ fontSize: 22, margin: "0 0 6px" }}>Welcome to Kpal, {first(p.name)}. It's your day 1.</h2>
+          <p style={{ margin: 0, color: "#D8D0C6", fontSize: 15, lineHeight: 1.5 }}>
+            You're a {p.title} in <b style={{ color: "#fff" }}>{teamName(p.team)}</b>
+            {data.manager && <>. Your manager is <b style={{ color: "#fff" }}>{data.manager.name}</b></>}.
+            {data.sprint && <> This sprint's goal: {data.sprint.goal}.</>} Ask Playground anything you're unsure about.
+          </p>
+        </section>)}
+      {!mine && (
+        <div className="row" style={{ alignItems: "baseline" }}>
+          <h2 style={{ margin: 0, fontSize: 20 }}>{p.name}</h2><span className="k">{p.title} · {teamName(p.team)}{data.manager ? ` · reports to ${data.manager.name}` : ""}</span>
+        </div>)}
+
+      {work.data ? <Widgets w={work.data} name={name} plane={plane} onOpen={openItem} who={target} owner={p.username} first={first(p.name)} teams={teams.data ?? []} viewer={viewAs ?? me?.username ?? ""} onChange={work.reload} /> : <Loading error={work.error} />}
+
+      {mine && <div className="cols"><UpdateForm team={data.team} onPosted={reload} posted={data.updates[0]} /><span /></div>}
+      {item && <WorkModal key={item} item={item} onClose={closeItem} onOpen={openItem} />}
+    </Page>
+  );
+}
+
+function Card({ title, n, sub, children, blank = false, span = false, footer }: { title: string; n?: number | string; sub?: string; children: React.ReactNode; blank?: boolean; span?: boolean; footer?: React.ReactNode }) {
+  return (
+    <section className={"card widget pcard" + (blank ? " blank" : "")} style={span ? { gridColumn: "1 / -1" } : undefined} aria-label={title}>
+      <div className="row" style={{ marginBottom: 6 }}><b>{title}</b>{n !== undefined && <span className="k">{n}</span>}{sub && <span className="k">· {sub}</span>}</div>
+      <div className="wscroll">{children}</div>
+      {footer && <div className="wfoot">{footer}</div>}
+    </section>);
+}
+const Row = ({ left, sub, right }: { left: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) => (
+  <div className="prow"><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15 }}>{left}</div>{sub && <div className="k" style={{ fontSize: 13 }}>{sub}</div>}</div>{right}</div>);
+const Pill = ({ s }: { s: string }) => <span className={`pill ${statusClass(s)}`}>{statusLabel(s)}</span>;
+const Empty = ({ children }: { children: React.ReactNode }) => <p className="empty" style={{ margin: "4px 0 0" }}>{children}</p>;
+const ciMark = (ci: string | null) => ci === "success" ? <span className="ci ok">✓ CI</span> : ci === "failure" || ci === "error" ? <span className="ci bad">✗ CI</span> : ci ? <span className="ci">… CI</span> : null;
+
+function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onChange }: { onChange: () => void; w: Work; name: (u?: string | null) => string; plane: string; onOpen: (item: string) => void; who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
+  const here = useLocation().pathname;
+  const tk = (t: Tk) => <><TicketKey k={t.key} plane={plane} /> {t.title}</>;
+  const meta = (t: Tk) => `${t.type} · ${t.priority ?? "no priority"}`;
+  return (
+    <div className="widgets three">
+      <Card title="Initiatives" n={w.initiatives.length}>
+        {w.initiatives.length === 0 ? <Empty>Not involved in any open initiative.</Empty> : w.initiatives.map((i) => (
+          <Row key={i.key} left={<><GoLink className="lnk" style={{ fontSize: 15 }} title={i.text} href={itemHref(here, `initiative/${i.key}`)} onGo={() => onOpen(`initiative/${i.key}`)}>{i.short}</GoLink>
+            {i.plan_key && <a className="plane" href={planUrl(plane, i.plan_key)} target="_blank" rel="noopener noreferrer" title="Open in Plane" aria-label="Open in Plane">↗</a>}</>}
+            sub={`Theme-${i.theme_no ?? "?"} · ${i.why.join(" · ")}`} right={i.status ? <Pill s={i.status} /> : <span className="pill idle">Planned</span>} />))}
+      </Card>
+      <Card title="Needs attention" n={w.attention.length}>
+        {w.attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : w.attention.map((t) => (
+          <Row key={t.key} left={tk(t)} sub={<>{t.reasons.map((r) => <span key={r} className="chipr">{r}</span>)}</>} />))}
+      </Card>
+      <Card title="Blocked by" n={w.blocked.length}>
+        {w.blocked.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blocked.map((t) => <BlockedRow key={t.key} t={t} tk={tk(t)} name={name} onChange={onChange} />)}
+      </Card>
+      <Card title="Sprint tickets" n={w.sprint_tickets.length} sub={w.sprint?.name}>
+        {w.sprint_tickets.length === 0 ? <Empty>No tickets in this sprint.</Empty> : w.sprint_tickets.map((t) => <Row key={t.key} left={tk(t)} sub={meta(t)} right={<Pill s={t.status} />} />)}
+      </Card>
+      <Card title="CI runs" n={w.ci.total ? `${w.ci.total} on their PRs` : undefined}>
+        {w.ci.total === 0 ? <Empty>No CI results on their PRs yet.</Empty> : <>
+          <div className="row" style={{ gap: 10, flexWrap: "nowrap", alignItems: "baseline" }}>
+            <div className="v" style={{ fontSize: 34 }}>{w.ci.pass_pct == null ? "—" : `${w.ci.pass_pct}%`}</div><div className="k">pass rate</div>
+          </div>
+          <div className="k" style={{ fontSize: 13, margin: "2px 0 6px" }}>{w.ci.passed} passed · {w.ci.failed} failed · {w.ci.running} running</div>
+          <div className="row" style={{ marginBottom: 4 }}>
+            <span className="wbar"><span className="wfill" style={{ width: "100%" }}>
+              {w.ci.passed > 0 && <span style={{ flex: w.ci.passed, background: "#2E7D5B" }} />}{w.ci.failed > 0 && <span style={{ flex: w.ci.failed, background: "#B42318" }} />}{w.ci.running > 0 && <span style={{ flex: w.ci.running, background: "#9A9A9A" }} />}
+            </span></span>
+          </div>
+          {w.ci.runs.map((r) => <Row key={`${r.repo}#${r.number}`} left={<a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number} ↗</b></a>} sub={r.title}
+            right={<span className={`ci ${r.ci === "success" ? "ok" : r.ci === "failure" || r.ci === "error" ? "bad" : ""}`}>{r.ci === "success" ? "Passed" : r.ci === "failure" || r.ci === "error" ? "Failed" : "Running"}</span>} />)}
+        </>}
+      </Card>
+      <ActionCard key={`${who}:${owner}`} who={who} owner={owner} first={first} teams={teams} viewer={viewer} />
+      <Card title="Automation" blank>
+        <p className="k" style={{ margin: 0, padding: "18px 0", lineHeight: 1.5 }}>Not connected yet.<br />Automation runs aren't matched to people, so this stays empty for now.</p>
+      </Card>
+      <Card title="PRs" n={w.prs.length}>
+        {w.prs.length === 0 ? <Empty>No pull requests yet.</Empty> : w.prs.map((r) => (
+          <Row key={`${r.repo}#${r.number}`} left={<><a href={`${w.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number} ↗</b></a> {r.title}</>}
+            sub={<>{r.ticket && <><TicketKey k={r.ticket} plane={plane} /> · </>}{r.reviewers.length ? `reviewer ${r.reviewers.map((u) => name(u).split(" ")[0]).join(", ")}` : "no reviewer yet"}</>}
+            right={<><span className={`pill ${r.state === "open" ? "prog" : r.state === "merged" ? "done" : "idle"}`}>{r.state[0].toUpperCase() + r.state.slice(1)}</span>{ciMark(r.ci)}</>} />))}
+      </Card>
+      <Card title="Mattermost" sub="last 7 days">
+        <Messages chat={w.chat} url={w.chat_url} />
+      </Card>
+    </div>
+  );
+}
+
+/** A blocked ticket and what is blocking it. Nothing in Plane says why a ticket is blocked, so anyone can write it here. */
+function BlockedRow({ t, tk, name, onChange }: { t: Work["blocked"][number]; tk: React.ReactNode; name: (u?: string | null) => string; onChange: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(t.blocked_by?.text ?? "");
+  const [err, setErr] = useState("");
+  const save = async () => {
+    setErr("");
+    try { text.trim() ? await put(`/api/blockers/${t.key}`, { text }) : await del(`/api/blockers/${t.key}`); setEditing(false); onChange(); }
+    catch { setErr("Couldn't save that."); }
+  };
+  return (
+    <div className="prow" style={{ display: "block" }}>
+      <div className="row" style={{ flexWrap: "nowrap" }}><div style={{ flex: 1, minWidth: 0, fontSize: 15 }}>{tk}</div><Pill s="blocked" /></div>
+      {editing ? (
+        <div className="row" style={{ flexWrap: "nowrap", gap: 6, marginTop: 6 }}>
+          <input type="text" autoFocus aria-label={`What is blocking ${t.key}`} value={text} maxLength={300} placeholder="What is blocking it? (a ticket, a person, a decision)" style={{ flex: 1, minWidth: 0 }}
+            onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }} />
+          <button className="btn primary" style={{ minHeight: 32, fontSize: 14 }} onClick={save}>Save</button>
+          <button className="btn" style={{ minHeight: 32, fontSize: 14 }} onClick={() => { setEditing(false); setText(t.blocked_by?.text ?? ""); }}>Cancel</button>
+        </div>
+      ) : t.blocked_by ? (
+        <div className="bnote"><b>Blocked by:</b> {t.blocked_by.text} <span className="k">· {name(t.blocked_by.by).split(" ")[0]} · {day(t.blocked_by.at)}</span>
+          <button className="lnk2" style={{ marginLeft: 6 }} onClick={() => setEditing(true)}>Edit</button></div>
+      ) : (
+        <div className="bnote none">Not recorded yet · <button className="lnk2" onClick={() => setEditing(true)}>Add what is blocking this</button></div>)}
+      {err && <div className="error" role="alert" style={{ marginTop: 6 }}>{err}</div>}
+    </div>
+  );
+}
+
+const channelBar = (count: number, max: number) => <span className="wbar"><span className="wfill" style={{ width: `${(100 * count) / max}%` }}><span style={{ flex: 1, background: "var(--ink)" }} /></span></span>;
+
+function Messages({ chat, url }: { chat: Chat; url: string }) {
+  if (!chat.connected) return <p className="k" style={{ margin: 0, padding: "18px 0", lineHeight: 1.5 }}>Not connected yet.<br />KPulse's chat account isn't set up here, so there are no messages to count.</p>;
+  if (chat.total === 0) return <Empty>No messages in the team channels in the last 7 days.</Empty>;
+  const max = Math.max(...chat.channels.map((c) => c.count));
+  return (
+    <>
+      <div style={{ fontSize: 14, marginBottom: 6 }}><b>{chat.total} message{chat.total === 1 ? "" : "s"}</b> in {chat.channels.length} channel{chat.channels.length === 1 ? "" : "s"}</div>
+      {chat.channels.map((c) => (
+        <div key={c.name} className="row" style={{ flexWrap: "nowrap", gap: 8, padding: "3px 0", fontSize: 14 }}>
+          <span style={{ width: 110, flex: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{c.name}</span><b style={{ width: 22, textAlign: "right" }}>{c.count}</b>{channelBar(c.count, max)}
+        </div>))}
+      <div className="k" style={{ fontSize: 12, letterSpacing: ".06em", margin: "10px 0 2px" }}>LATEST</div>
+      {chat.latest.map((m) => (
+        <div key={m.id} className="prow" style={{ display: "block" }}>
+          <div className="k" style={{ fontSize: 13 }}>#{m.channel} · {day(m.at)} {time(m.at)} <a href={`${url}/pl/${m.id}`} target="_blank" rel="noopener noreferrer" title="Open in Mattermost" aria-label="Open in Mattermost">↗</a></div>
+          <div style={{ fontSize: 14 }}>{m.text}</div>
+        </div>))}
+      <div className="k" style={{ fontSize: 12, marginTop: 8 }}>Counts and excerpts from the team channels, not an AI summary.</div>
+    </>
+  );
+}
+
+/** Things for this person to do. Anyone can add one, for this person or for a teammate or another team's manager; the person it is for,
+ *  whoever added it, or an admin can tick or remove it. The add row sits at the bottom of the card. */
+function ActionCard({ who, owner, first, teams, viewer }: { who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
+  const me = useMe();
+  const { name, people } = usePeople();
+  const { data, reload } = useApi<Action[]>(`/api/actions?person=${who}`);
+  const [text, setText] = useState("");
+  const [target, setTarget] = useState(owner);
+  const [err, setErr] = useState("");
+  const [ok, setOk] = useState("");
+  const myTeam = people.find((p) => p.username === viewer)?.team;
+  const mates = people.filter((p) => p.team && p.team === myTeam).sort((a, b) => a.name.localeCompare(b.name));
+  const leadMap = new Map<string, string[]>();  // one entry per manager, even when they lead several teams
+  teams.filter((t) => t.lead && t.team !== myTeam && !mates.some((p) => p.username === t.lead)).forEach((t) => leadMap.set(t.lead!, [...(leadMap.get(t.lead!) ?? []), teamName(t.team)]));
+  const leads = [...leadMap].map(([u, ts]) => ({ u, teams: ts }));
+  const listed = (u: string) => mates.some((p) => p.username === u) || leads.some((l) => l.u === u);
+  const run = async (f: () => Promise<unknown>) => { setErr(""); setOk(""); try { await f(); reload(); } catch (e: any) { setErr(e?.status === 403 ? "Only the person it's for, whoever added it, or an admin can change it." : "Couldn't save that."); } };
+  const add = () => text.trim() && run(async () => {
+    await post("/api/actions", { person: target, text });
+    setText("");
+    if (target !== owner) setOk(`Added for ${name(target)}.`);
+  });
+  const open = (data ?? []).filter((a) => !a.done).length;
+  const can = (a: Action) => !!me && (me.is_admin || me.username === a.person || me.username === a.created_by);
+  const label = (u: string) => (u === viewer ? "Me" : name(u).split(" ")[0]);
+  return (
+    <Card title="Action items" n={data ? `${open} open` : undefined} footer={<>
+      {err && <div className="error" role="alert" style={{ marginBottom: 6 }}>{err}</div>}
+      {ok && <div className="k" role="status" style={{ marginBottom: 6, fontSize: 13 }}>{ok}</div>}
+      <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+        <label className="row" style={{ flexWrap: "nowrap", gap: 4, flex: "none" }}><span title="Assign to" aria-hidden="true" style={{ display: "inline-flex", color: "var(--muted)" }}><Icon name="My Status" size={17} /></span>
+          <select aria-label="Assign to" value={target} onChange={(e) => setTarget(e.target.value)} style={{ maxWidth: 130, padding: "6px 8px", fontSize: 14 }}>
+            {!listed(owner) && <option value={owner}>{label(owner)}</option>}
+            <optgroup label="My team">{mates.map((p) => <option key={p.username} value={p.username}>{label(p.username)}</option>)}</optgroup>
+            {leads.length > 0 && <optgroup label="Managers of other teams">{leads.map((l) => <option key={l.u} value={l.u}>{name(l.u)} · {l.teams.join(", ")}</option>)}</optgroup>}
+          </select></label>
+        <input type="text" aria-label="New action item" value={text} placeholder={target === owner ? `Add an action item for ${first}…` : `Add an action item for ${name(target).split(" ")[0]}…`}
+          style={{ flex: 1, minWidth: 0 }} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+        <button className="btn primary" style={{ minHeight: 34, fontSize: 14 }} disabled={!text.trim()} onClick={add}>Add</button>
+      </div></>}>
+      {(data ?? []).length === 0 ? <Empty>No action items.</Empty> : (data ?? []).map((a) => (
+        <div key={a.id} className="prow" style={{ alignItems: "flex-start" }}>
+          <input type="checkbox" aria-label={`Mark done: ${a.text}`} checked={a.done} disabled={!can(a)} style={{ marginTop: 3, width: 16, height: 16 }}
+            onChange={(e) => run(() => patch(`/api/actions/${a.id}`, { done: e.target.checked }))} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 15, textDecoration: a.done ? "line-through" : undefined, color: a.done ? "var(--muted)" : undefined }}>{a.text}</div>
+            <div className="k" style={{ fontSize: 13 }}>Added by {name(a.created_by)} · {day(a.created_at)}</div>
+          </div>
+          {can(a) && <button className="lnk2" aria-label={`Remove: ${a.text}`} onClick={() => run(() => del(`/api/actions/${a.id}`))}>×</button>}
+        </div>))}
+    </Card>
+  );
+}
+
+function UpdateForm({ team, onPosted, posted }: { team: string; onPosted: () => void; posted?: Update }) {
+  const [f, setF] = useState({ done: "", next: "", blocked: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const today = posted && new Date(posted.at).toDateString() === new Date().toDateString();
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await post<{ posted_ok: boolean }>("/api/updates", f);
+      setMsg(!team ? "Saved." : r.posted_ok ? `Posted to #team-${team.toLowerCase()}.` : "Saved. Chat didn't answer, so it isn't posted there yet.");
+      setF({ done: "", next: "", blocked: "" });
+      onPosted();
+    } catch { setMsg("Write at least one of done, next or blocked."); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card">
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+        <h2 style={{ margin: 0 }}>Today's update</h2>
+        <span className={`pill ${today ? "ok" : "idle"}`}>{today ? "Posted today" : "Not posted yet"}</span>
+      </div>
+      <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); send(); }}>
+        {([["done", "What you finished since the last update"], ["next", "What you'll do today"], ["blocked", "Anything stopping you? Say it early."]] as const).map(([k, ph]) => (
+          <label key={k} className="k" style={{ display: "flex", flexDirection: "column", gap: 4 }}>{k[0].toUpperCase() + k.slice(1)}
+            <textarea value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+        ))}
+        <div className="row"><button className="btn primary" disabled={busy}>{team ? `Post to #team-${team.toLowerCase()}` : "Save update"}</button>{msg && <span className="k" role="status">{msg}</span>}</div>
+      </form>
+    </section>
+  );
+}
