@@ -78,7 +78,8 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     jobs = [{"name": j["name"], "repo": j["repo"], "runs": j["runs"]} for j in auto["jobs"] if j["runs"]]
     all_runs = sorted((r for j in jobs for r in j["runs"]), key=lambda r: r["at"])
     ci = {"runs": len(all_runs), "green_pct": rate(sum(r["result"] == "success" for r in all_runs), len(all_runs)),
-          "by_job": [{"name": f"{j['repo']} · {j['name']}", "runs": len(j["runs"]), "green_pct": rate(sum(r["result"] == "success" for r in j["runs"]), len(j["runs"]))} for j in jobs],
+          "failed": sum(r["result"] != "success" for r in all_runs),
+          "by_job": [{"name": f"{j['repo']} · {j['name']}", "runs": len(j["runs"]), "failed": sum(r["result"] != "success" for r in j["runs"]), "green_pct": rate(sum(r["result"] == "success" for r in j["runs"]), len(j["runs"]))} for j in jobs],
           "weakest": min(({"name": j["name"], "repo": j["repo"], "green_pct": rate(sum(r["result"] == "success" for r in j["runs"]), len(j["runs"]))} for j in jobs), key=lambda j: j["green_pct"], default=None),
           "latest": [r["result"] for r in all_runs[-24:]], "deploys": auto["kpi"]["deploys"], "deploy_green_pct": auto["kpi"]["green_pct"]}
 

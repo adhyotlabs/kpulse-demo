@@ -13,7 +13,7 @@ export type Data = {
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
   automation: { tests: number; pass_pct: number | null; last_run: string | null; pyramid: { type: string; count: number }[] };
-  ci: { runs: number; green_pct: number | null; by_job: { name: string; runs: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
+  ci: { runs: number; failed: number; green_pct: number | null; by_job: { name: string; runs: number; failed: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
   prod: { uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
   org: Org; synced_at: string | null;
 };
@@ -118,10 +118,26 @@ export default function ExecPulse() {
           </div>
         </Card>
         <Card className="ex4" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
-          <div className="fill">
-            <div role="img" aria-label="Latest CI runs, oldest first" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4 }}>
-              {ci.latest.map((r, i) => <span key={i} title={r} style={{ aspectRatio: "1", borderRadius: 3, background: r === "success" ? GREEN : RED }} />)}</div>
-            {ci.weakest && <div className="k" style={{ fontSize: 13 }}>Weakest: <b style={{ color: "var(--ink)" }}>{ci.weakest.repo} · {ci.weakest.name}</b>, green in {ci.weakest.green_pct}% of runs</div>}
+          <div className="fill" style={{ justifyContent: "flex-start", gap: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+              <div role="img" aria-label={`${ci.runs - ci.failed} of ${ci.runs} runs green, ${ci.failed} failed`}
+                style={{ width: 124, height: 124, flex: "none", borderRadius: "50%", background: `conic-gradient(${GREEN} 0 ${ci.green_pct ?? 0}%, ${RED} ${ci.green_pct ?? 0}% 100%)`, display: "grid", placeItems: "center" }}>
+                <div style={{ width: 78, height: 78, borderRadius: "50%", background: "#fff", display: "grid", placeItems: "center", textAlign: "center", lineHeight: 1.1 }}>
+                  <div><b style={{ fontSize: 18 }}>{pct(ci.green_pct)}</b><div className="k" style={{ fontSize: 10 }}>green</div></div></div></div>
+              <div className="fill" style={{ gap: 8 }}>
+                <div><b style={{ fontSize: 22 }}>{ci.runs}</b> <span className="k">runs</span></div>
+                <div><b style={{ fontSize: 22, color: RED }}>{pct(ci.green_pct == null ? null : 100 - ci.green_pct)}</b> <span className="k">failed</span></div>
+                <div className="k" style={{ fontSize: 12 }}>{ci.failed} failed runs, from any CI/CD failure</div>
+              </div>
+            </div>
+            <div>
+              <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>Top failing services</div>
+              {[...ci.by_job].sort((a, b) => b.failed - a.failed).slice(0, 2).map((j) => (
+                <div key={j.name} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "6px 0", borderTop: "1px solid var(--line-2)" }}>
+                  <span style={{ flex: 1, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{j.name}</span>
+                  <span className="k" style={{ fontSize: 12 }}>{j.failed} of {j.runs} runs</span><b style={{ color: RED }}>{pct(j.green_pct == null ? null : 100 - j.green_pct)}</b>
+                </div>))}
+            </div>
           </div>
         </Card>
         <Card className="ex4" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
