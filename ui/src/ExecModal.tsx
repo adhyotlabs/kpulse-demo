@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { teamName } from "./format";
 import type { Data } from "./pages/ExecPulse";
+import { WithGlyph } from "./Glyphs";
 
 const GREEN = "#2E7D5B", RED = "#B42318", AMBER = "#D9A400";
 const tone = (p: number | null | undefined, good: number, ok: number) => (p == null ? undefined : p >= good ? GREEN : p >= ok ? AMBER : RED);
@@ -33,7 +34,7 @@ export default function ExecModal({ id, data, onClose }: { id: string; data: Dat
       {byTeam(["Test pass", "Open bugs", "Bugs fixed, 60d", "AI commits"], (t) => [<C v={pc(t.pass_pct)} c={tone(t.pass_pct, 95, 85)} />, t.open_bugs, <C v={pc(t.fix_pct)} c={tone(t.fix_pct, 85, 70)} />, pc(t.ai_commit_pct)])}</>],
     automation: [`Automation pass ${pc(au.pass_pct)}`, `${au.tests} tests in the latest run, by team`, <>
       {byTeam(["Tests", "Pass", "Failed"], (t) => [t.tests, <C v={pc(t.pass_pct)} c={tone(t.pass_pct, 95, 85)} />, t.failed || "–"])}
-      {note(`By type: ${au.pyramid.map((p) => `${p.type} ${p.count}`).join(" · ")}`)}</>],
+      <p className="k" style={{ margin: 0, fontSize: 13, display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>By type: {au.pyramid.map((p) => <WithGlyph key={p.type} k={p.type} size={14}>{p.type.toUpperCase()} {p.count}</WithGlyph>)}</p></>],
     bugs: [`Bugs open: ${cs.kinds.internal.open} internal, ${cs.kinds.external.open} external`, "Customer-reported bugs still open, and open bugs by team", <>
       <Table head={["Customer", "Open bugs", ""]} rows={cs.customers.map((c) => [c.customer, c.open, c.open >= 2 ? <C v="escalated" c={RED} /> : ""])} />
       <h3 style={{ margin: "6px 0 0" }}>By team</h3>

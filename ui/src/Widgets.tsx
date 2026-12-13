@@ -1,4 +1,5 @@
 import { ResultsPanel, type AutoGroups } from "./ExecAutomation";
+import { Glyph } from "./Glyphs";
 import { useApi } from "./useApi";
 /** The group-by widget and the ticket side panel, shared by the initiative/epic modal and the Dashboards page. */
 import { useState } from "react";
@@ -109,7 +110,7 @@ export function GroupWidget({ title, note, rows, tickets, dflt, groups, today, e
       {keys.length === 0 && <div className="k" style={{ padding: "8px 0" }}>None</div>}
       {(rows ? keys : keys.slice(0, TOP)).map((k) => (
         <GoLink key={k} className="wrow" href={picker.href(token(k))} onGo={() => picker.set(token(k))}>
-          <span className="wl">{show(k)}</span>
+          <span className="wl" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{(g === "status" || g === "priority") && <Glyph k={k} />}{show(k)}</span>
           <b className="wn">{n[k]}</b>
           <span className="wbar"><span className="wfill" style={{ width: `${(100 * n[k]) / max}%` }}>{fill(k)}</span></span>
           <span className="k">›</span>
@@ -142,7 +143,7 @@ export function TicketPanel({ tickets, plane, ...rest }: { title: string; ticket
       { head: "Summary", width: "minmax(0, 1fr)", cell: (t) => t.title, tip: (t) => t.title },
       { head: "Priority", width: "52px", cell: (t) => (t.priority && t.priority !== "none" ? t.priority[0].toUpperCase() + t.priority.slice(1) : "—") },
       { head: "Assignee", width: "58px", cell: (t) => (t.assignee ? name(t.assignee).split(" ")[0] : "—"), tip: who },
-      { head: "Status", width: "76px", cell: (t) => <span className={`pill sm ${statusClass(t.status)}`}>{statusLabel(t.status)}</span> }]} />;
+      { head: "Status", width: "76px", cell: (t) => <span className={`pill sm ${statusClass(t.status)}`}><Glyph k={t.status} size={11} /> {statusLabel(t.status)}</span> }]} />;
 }
 
 /** Latest test results by initiative (or team, type, category), from the same data as Executive Pulse. */

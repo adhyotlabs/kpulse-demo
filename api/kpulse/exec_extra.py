@@ -10,6 +10,26 @@ PYRAMID = ["llm", "ui", "api", "db", "unit"]  # top to bottom
 rate = lambda n, of: round(100 * n / of) if of else None  # noqa: E731
 
 
+def group_tests(ran: list[dict], key: str) -> list[dict]:
+    """Latest-run results grouped by a test field (type, category, initiative, team): total, passed, failed, skipped, biggest group first."""
+    c: dict[str, Counter] = defaultdict(Counter)
+    for t in ran:
+        c[t.get(key) or "other"][t["outcome"]] += 1
+    return sorted(({"k": k, "total": sum(v.values()), "passed": v["passed"], "failed": v["failed"] + v["error"], "skipped": v["skipped"]} for k, v in c.items()), key=lambda r: -r["total"])
+
+
+def person_automation(who: str, catalogue: list[dict], runs: list[dict]) -> dict:
+    """My Status: the latest nightly run, narrowed to the tests this person owns."""
+    last = max((r for r in runs if r.get("tests")), key=lambda r: r.get("started") or "", default=None)
+    meta = {t["name"]: t for t in catalogue if not t.get("removed")}
+    mine = [{**meta[t["name"]], **t} for t in (last or {}).get("tests", []) if t["name"] in meta and meta[t["name"]].get("owner") == who]
+    ran = [t for t in mine if t["outcome"] != "not_run"]
+    c = Counter(t["outcome"] for t in ran)
+    return {"total": len(ran), "passed": c["passed"], "failed": c["failed"] + c["error"], "skipped": c["skipped"], "pass_pct": rate(c["passed"], len(ran)),
+            "run": (last or {}).get("started"), "groups": {k: group_tests(ran, k) for k in ("type", "category", "initiative", "team")},
+            "failing": [{"name": t["name"].split("::")[-1], "type": t.get("type")} for t in ran if t["outcome"] in ("failed", "error")][:5]}
+
+
 def teams_under(people: list[dict], director: str = "", em: str = "", team: str = "") -> set[str] | None:
     """The teams a Director > EM > Team filter leaves in; None = no filter (everything, including work with no team)."""
     if not (director or em or team):
@@ -78,12 +98,7 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     last = auto["last"]
     ran = [t for t in (last or {}).get("tests", []) if t["outcome"] != "not_run"]
 
-    def breakup(key):
-        c: dict[str, Counter] = defaultdict(Counter)
-        for t in ran:
-            c[t.get(key) or "other"][t["outcome"]] += 1
-        return sorted(({"k": k, "total": sum(v.values()), "passed": v["passed"], "failed": v["failed"] + v["error"], "skipped": v["skipped"]} for k, v in c.items()), key=lambda r: -r["total"])
-    groups = {k: breakup(k) for k in ("type", "category", "initiative", "team")}
+    groups = {k: group_tests(ran, k) for k in ("type", "category", "initiative", "team")}
     by_type = {r["k"]: r for r in groups["type"]}
     automation = {"tests": auto["tests"], "pass_pct": auto["kpi"]["pass_pct"], "last_run": (last or {}).get("started"), "groups": groups,
                   "pyramid": [{"type": t, "count": by_type.get(t, {}).get("total", 0), "passed": by_type.get(t, {}).get("passed", 0), "failed": by_type.get(t, {}).get("failed", 0)} for t in PYRAMID]}

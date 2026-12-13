@@ -10,6 +10,7 @@ import { ListPanel } from "../ListPanel";
 import { Icon } from "../Icons";
 import { Loading, Page } from "../Shell";
 import { teamName } from "../format";
+import { Glyph, hasGlyph } from "../Glyphs";
 import { useApi } from "../useApi";
 import { usePeople } from "../usePeople";
 
@@ -88,7 +89,7 @@ export function BarWidget<T extends { name?: string }>({ title, period, total, d
         const rows = by.get(k)!;
         return (
             <div className="wrow rowlink" key={k}>
-              <GoLink className="wl rowmain" aria-haspopup="dialog" href={viewHref(k)} onGo={() => goView(k)}>{dim.show ? dim.show(k) : k}</GoLink>
+              <GoLink className="wl rowmain" aria-haspopup="dialog" href={viewHref(k)} onGo={() => goView(k)}>{["category", "type", "result"].includes(dim.id) && hasGlyph(k.toLowerCase()) && <Glyph k={k.toLowerCase()} />} {dim.show ? dim.show(k) : k}</GoLink>
               <b className="wn" title={num ? "Deployments (to staging and prod) in the last 30 days" : undefined}>{num ? num(rows) : rows.length}</b>
               <span className="wbar"><span className="wfill" style={{ width: `${(100 * val(k)) / max}%` }}>
                 {segs.map((sg) => [sg, rows.filter((t) => seg(t) === sg.k).length] as const).filter(([, c]) => c)

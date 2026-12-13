@@ -1,3 +1,5 @@
+import { ResultsPanel, type AutoGroups } from "../ExecAutomation";
+import { Glyph } from "../Glyphs";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { GoLink, itemHref } from "../links";
@@ -23,7 +25,8 @@ type Action = { id: number; person: string; text: string; created_by: string; do
 type Chat = { connected: boolean; total: number; channels: { name: string; count: number }[]; latest: { channel: string; at: string; text: string; id: string }[] };
 type Blocker = { text: string; by: string; at: string };
 type Work = { chat: Chat; chat_url: string; initiatives: Init[]; sprint: { name: string } | null; sprint_tickets: Tk[]; attention: (Tk & { reasons: string[] })[]; blocked: (Tk & { blocked_by: Blocker | null })[]; prs: PR[];
-  ci: { passed: number; failed: number; running: number; total: number; pass_pct: number | null; runs: Run[] }; plane: string; gitea: string };
+  ci: { passed: number; failed: number; running: number; total: number; pass_pct: number | null; runs: Run[] }; plane: string; gitea: string;
+  automation: { total: number; passed: number; failed: number; skipped: number; pass_pct: number | null; groups: AutoGroups; failing: { name: string; type: string | null }[] } };
 
 const first = (name: string) => name.split(" ")[0];
 
@@ -124,7 +127,7 @@ function Card({ title, n, sub, children, blank = false, span = false, footer }: 
 }
 const Row = ({ left, sub, right }: { left: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) => (
   <div className="prow"><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15 }}>{left}</div>{sub && <div className="k" style={{ fontSize: 13 }}>{sub}</div>}</div>{right}</div>);
-const Pill = ({ s }: { s: string }) => <span className={`pill ${statusClass(s)}`}>{statusLabel(s)}</span>;
+const Pill = ({ s }: { s: string }) => <span className={`pill ${statusClass(s)}`}><Glyph k={s} size={12} /> {statusLabel(s)}</span>;
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="empty" style={{ margin: "4px 0 0" }}>{children}</p>;
 const ciMark = (ci: string | null) => ci === "success" ? <span className="ci ok">✓ CI</span> : ci === "failure" || ci === "error" ? <span className="ci bad">✗ CI</span> : ci ? <span className="ci">… CI</span> : null;
 
@@ -166,8 +169,18 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
         </>}
       </Card>
       <ActionCard key={`${who}:${owner}`} who={who} owner={owner} first={first} teams={teams} viewer={viewer} />
-      <Card title="Automation" blank>
-        <p className="k" style={{ margin: 0, padding: "18px 0", lineHeight: 1.5 }}>Not connected yet.<br />Automation runs aren't matched to people, so this stays empty for now.</p>
+      <Card title="Automation" n={w.automation.total ? `${w.automation.total} tests they own` : undefined} sub={w.automation.total ? "latest run" : undefined}>
+        {w.automation.total === 0 ? <Empty>No automated tests are owned by them yet.</Empty> : <>
+          <div className="row" style={{ gap: 10, flexWrap: "nowrap", alignItems: "baseline" }}>
+            <div className="v" style={{ fontSize: 34 }}>{w.automation.pass_pct == null ? "—" : `${w.automation.pass_pct}%`}</div><div className="k">pass rate</div>
+          </div>
+          <div className="k" style={{ fontSize: 13, margin: "2px 0 8px" }}>{w.automation.passed} passed · {w.automation.failed} failed · {w.automation.skipped} skipped</div>
+          <ResultsPanel groups={w.automation.groups} initial="type" fit />
+          {w.automation.failing.length > 0 && <div style={{ marginTop: 10 }}>
+            <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>Failing now</div>
+            {w.automation.failing.map((f) => <div key={f.name} className="row" style={{ flexWrap: "nowrap", padding: "3px 0", borderTop: "1px solid var(--line-2)" }}><span style={{ flex: 1, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span><span className="k" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>{f.type && <Glyph k={f.type} size={13} />}{(f.type ?? "").toUpperCase()}</span></div>)}
+          </div>}
+        </>}
       </Card>
       <Card title="PRs" n={w.prs.length}>
         {w.prs.length === 0 ? <Empty>No pull requests yet.</Empty> : w.prs.map((r) => (
