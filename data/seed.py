@@ -197,8 +197,10 @@ for (u,) in con.execute("select json_extract(data,'$.username') from records whe
     latest.sort(key=lambda m: m["at"], reverse=True)
     put("chat", "week", u, {"username": u, "total": sum(chans.values()), "channels": chans, "latest": latest})
 con.execute("update records set data=json_set(data,'$.assignee','kunal-deshpande') where source='plane' and key='CORE-134'")  # a blocked ticket on Kunal, so his Blocked by is not empty
+con.execute("update records set data=json_set(data,'$.status','blocked') where source='plane' and key='CORE-121'")  # and one on Anand
 con.execute("delete from blockers")
 for tk, text, by, d in [("CORE-134", "CORE-52: waiting on the org default scan window change before the import can be fixed", "anand-rao", 2),
+                        ("CORE-121", "CORE-134: the import fix has to land first, the API keys job reads the same table", "anand-rao", 1),
                         ("CORE-52", "Decision needed from Product on the default window (7 or 14 days)", "pooja-bhattacharya", 4)]:
     con.execute("insert into blockers(ticket, text, by, at) values (?,?,?,?)", (tk, text, by, datetime(2026, 12, 7 - d, 11, 0).strftime("%Y-%m-%d %H:%M:%S.000000")))
 
