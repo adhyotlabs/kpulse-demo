@@ -1,67 +1,93 @@
 import { useState } from "react";
 import { Glyph } from "./Glyphs";
 
-type D = { name: string; status: "done" | "in_progress" | "todo"; by?: string; note?: string; pg?: boolean };  // pg: drafted in Playground
+type St = "done" | "in_progress" | "todo";
+type D = { name: string; status: St; by?: string; pg?: boolean };  // pg: drafted in Playground
 const PHASES = ["Ingest", "Test", "Automate", "Release"] as const;
+type Phase = (typeof PHASES)[number];
 
-/** An initiative's playbook: four phases, the deliverables recorded in each, so an engineer sees what is left before release.
- *  The demo has a worked example for the Kestrel initiative; any other initiative starts with the standard list, nothing done. */
-const KESTREL: Record<(typeof PHASES)[number], D[]> = {
-  Ingest: [{ name: "Customer report and repro (CORE-41)", status: "done", by: "Anand", note: "Kestrel Finance, duplicate assets after CSV import" },
-    { name: "Repos and product docs ingested as context", status: "done", by: "KPulse", note: "service-vm-api, the CSV format doc, API explorer", pg: true },
-    { name: "Root-cause summary", status: "done", by: "Kunal", note: "Rows without a stable id are inserted twice on retry", pg: true }],
-  Test: [{ name: "Test plan", status: "done", by: "Kunal", note: "12 cases: retries, large files, non-ASCII names", pg: true },
-    { name: "Test data set (3 CSV files)", status: "done", by: "Pooja" },
-    { name: "Exploratory run on staging", status: "in_progress", by: "Pooja", note: "2 of 3 files done" }],
-  Automate: [{ name: "Regression tests for duplicate rows", status: "in_progress", by: "Kunal", note: "6 of 12 written, 5 passing", pg: true },
-    { name: "API contract test for /imports", status: "todo", by: "Uday" },
-    { name: "Add the suite to the nightly run", status: "todo", by: "Pooja" }],
-  Release: [{ name: "Release notes entry", status: "todo", by: "Anand" }, { name: "Rollout and rollback plan", status: "todo", by: "Nikhil" }, { name: "Customer follow-up to Kestrel Finance", status: "todo", by: "Anand" }],
-};
-const STANDARD: typeof KESTREL = {
-  Ingest: [{ name: "Requirement and repro", status: "todo" }, { name: "Repos and docs ingested as context", status: "todo" }],
-  Test: [{ name: "Test plan", status: "todo" }, { name: "Test data", status: "todo" }],
-  Automate: [{ name: "Automated tests written", status: "todo" }, { name: "Suite added to the nightly run", status: "todo" }],
-  Release: [{ name: "Release notes", status: "todo" }, { name: "Rollout and rollback plan", status: "todo" }],
-};
-const phaseState = (ds: D[]) => (ds.every((d) => d.status === "done") ? "done" : ds.some((d) => d.status !== "todo") ? "in_progress" : "todo");
-const LABEL = { done: "Done", in_progress: "In progress", todo: "Not started" };
+/** What KPulse ingests as context for an initiative; the Test phase asks for most of it to be in before a test plan is generated. */
+const SOURCES = ["PRDs", "Release Doc", "UI Design (Penpot)", "Spec", "Design Doc", "Test Plan", "Jira tickets (all epics, tasks)", "PRs"];
+const INGESTED_KESTREL = new Set(["PRDs", "Release Doc", "UI Design (Penpot)", "Spec", "Jira tickets (all epics, tasks)", "PRs"]);  // 6 of 8: under the 90% that the Test phase wants
+const THRESHOLD = 90;
 
-export const playbookOf = (key: string) => (key === "2026-Q4-1-2" ? KESTREL : STANDARD);
+const CASES = ["Retry of a failed import does not create duplicate assets", "Same file imported twice is merged by asset id", "Large file (100k rows) imports once", "Non-ASCII names keep one row per asset",
+  "Rows without an id get a stable key", "Partial failure leaves no half-imported batch", "API /imports returns the same result for a repeated request", "Customer-reported file (Kestrel Finance) imports cleanly"];
+
+/** The initiative's playbook: four phases and what each delivers, so an engineer sees what is left before release.
+ *  The demo's worked example is the Kestrel initiative; any other starts with the standard lists and nothing done. */
+const book = (key: string, planDone: boolean): Record<Phase, D[]> => {
+  const k = key === "2026-Q4-1-2";
+  return {
+    Ingest: SOURCES.map((s) => ({ name: s, status: (k ? INGESTED_KESTREL.has(s) : false) ? "done" : "todo" } as D)),
+    Test: [{ name: "Test plan", status: planDone ? "done" : "todo", pg: planDone }, { name: "Test data set", status: k ? "done" : "todo", by: k ? "Pooja" : undefined }, { name: "Exploratory run on staging", status: k ? "in_progress" : "todo", by: k ? "Pooja" : undefined }],
+    Automate: [{ name: "Regression tests for duplicate rows", status: k ? "in_progress" : "todo", by: k ? "Kunal" : undefined }, { name: "API contract test for /imports", status: "todo", by: k ? "Uday" : undefined }, { name: "Suite added to the nightly run", status: "todo", by: k ? "Pooja" : undefined }],
+    Release: ["Release Notes", "Sanity in Prod Sites", "Customer Enablement", "Prod Monitoring and Alerts"].map((n, i) => ({ name: n, status: "todo", by: k ? ["Anand", "Nikhil", "Anand", "Nikhil"][i] : undefined } as D)),
+  };
+};
+const state = (ds: D[]): St => (ds.every((d) => d.status === "done") ? "done" : ds.some((d) => d.status !== "todo") ? "in_progress" : "todo");
+const LABEL: Record<St, string> = { done: "Done", in_progress: "In progress", todo: "Not started" };
+const glyph = (s: St) => (s === "done" ? "passed" : s);
+
+function TestPlanModal({ ingestedPct, have, total, made, onMake, onClose }: { ingestedPct: number; have: number; total: number; made: boolean; onMake: () => void; onClose: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const low = ingestedPct < THRESHOLD;
+  return (
+    <div className="mback" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Test plan" style={{ flexBasis: 680, minHeight: 0 }}>
+        <div className="mhead"><div style={{ flex: 1 }}><h2 style={{ margin: 0 }}>Test plan</h2><div className="k">Ingestion {ingestedPct}% · {have} of {total} sources</div></div><button className="btn" onClick={onClose} aria-label="Close">✕</button></div>
+        <div className="mbody">
+          {made ? <>
+            <div className="k">Generated by Playground from the ingested context. {CASES.length} cases.</div>
+            {CASES.map((c, i) => <div key={c} className="prow" style={{ padding: "5px 0" }}><span className="k" style={{ width: 24 }}>{i + 1}</span><span style={{ fontSize: 14 }}>{c}</span></div>)}
+          </> : <>
+            <p style={{ margin: 0 }}>There is no test plan for this initiative yet.</p>
+            {low && !asking && <div role="alert" className="bnote" style={{ background: "#fff4e0" }}><b>Ingestion is only {ingestedPct}%.</b> A plan generated now may miss requirements. Ingest the missing sources first, or generate anyway.</div>}
+            {asking
+              ? <div role="alert" className="bnote" style={{ background: "#fff4e0" }}>Less than {THRESHOLD}% of the context is ingested ({have} of {total} sources). Generate the test plan anyway?
+                  <div className="row" style={{ gap: 8, marginTop: 8 }}><button className="btn primary" onClick={onMake}>Yes, generate anyway</button><button className="btn" onClick={() => setAsking(false)}>Cancel</button></div></div>
+              : <div><button className="btn primary" onClick={() => (low ? setAsking(true) : onMake())}>Generate test plan</button></div>}
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Playbook({ initiative }: { initiative: string }) {
-  const book = playbookOf(initiative);
-  const first = PHASES.find((p) => phaseState(book[p]) !== "done") ?? PHASES[0];
-  const [tab, setTab] = useState<(typeof PHASES)[number]>(first);
-  const list = book[tab];
-  const doneN = PHASES.filter((p) => phaseState(book[p]) === "done").length;
+  const [planDone, setPlanDone] = useState(false);
+  const [modal, setModal] = useState(false);
+  const b = book(initiative, planDone);
+  const first = PHASES.find((p) => state(b[p]) !== "done") ?? PHASES[0];
+  const [tab, setTab] = useState<Phase>(first);
+  const have = b.Ingest.filter((d) => d.status === "done").length, pct = Math.round((100 * have) / SOURCES.length);
   return (
     <div className="card" style={{ margin: "0 16px 12px", padding: "10px 14px" }} aria-label="Playbook">
       <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap", marginBottom: 6 }}>
         <span className="k" style={{ fontSize: 12 }}>The initiative in four phases; what each phase delivers is recorded here and updated as the work moves.</span>
-        <span className="k" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{doneN} of 4 phases done</span>
+        <span className="k" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{PHASES.filter((p) => state(b[p]) === "done").length} of 4 phases done</span>
       </div>
       <div role="tablist" className="row" style={{ gap: 6, flexWrap: "nowrap", marginBottom: 8 }}>
-        {PHASES.map((p, i) => {
-          const s = phaseState(book[p]);
-          return (
-            <button key={p} role="tab" aria-selected={tab === p} onClick={() => setTab(p)} className="btn" style={{ minHeight: 32, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 6, fontWeight: tab === p ? 600 : 400, background: tab === p ? "#eceafb" : undefined, borderColor: tab === p ? "#4338ca" : undefined }}>
-              <Glyph k={s === "done" ? "passed" : s} size={13} />{i + 1}. {p}
-            </button>);
-        })}
+        {PHASES.map((p, i) => (
+          <button key={p} role="tab" aria-selected={tab === p} onClick={() => setTab(p)} className="btn" style={{ minHeight: 32, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 6, fontWeight: tab === p ? 600 : 400, background: tab === p ? "#eceafb" : undefined, borderColor: tab === p ? "#4338ca" : undefined }}>
+            <Glyph k={glyph(state(b[p]))} size={13} />{i + 1}. {p}
+          </button>))}
       </div>
-      {list.map((d) => (
-        <div key={d.name} className="prow" style={{ whiteSpace: "nowrap", padding: "4px 0" }}>
-          <Glyph k={d.status === "done" ? "passed" : d.status} size={14} />
-          <div style={{ flex: 1, minWidth: 0, display: "flex", gap: 8, alignItems: "baseline", overflow: "hidden" }}>
-            <span style={{ fontSize: 14, flex: "0 1 auto", overflow: "hidden", textOverflow: "ellipsis" }}>{d.name}</span>
-            {d.note && <span className="k" style={{ fontSize: 12, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{d.note}</span>}
-          </div>
-          {d.pg && <span className="pill sm" style={{ background: "#eceafb", color: "#4338ca" }} title="Drafted in Playground">Playground</span>}
-          {d.by && <span className="k" style={{ fontSize: 12 }}>{d.by}</span>}
-          <span className={`pill sm ${d.status === "done" ? "done" : d.status === "in_progress" ? "prog" : "idle"}`}>{LABEL[d.status]}</span>
-        </div>))}
-      <div className="k" style={{ fontSize: 12, marginTop: 6 }}>Ask Playground to draft a deliverable (for example the test plan); saving it moves the phase on.</div>
+      {tab === "Ingest" && <div className="k" style={{ fontSize: 12, margin: "0 0 2px" }}>Ingestion {pct}% · {have} of {SOURCES.length} sources</div>}
+      {b[tab].map((d) => {
+        const test = tab === "Test" && d.name === "Test plan";
+        return (
+          <div key={d.name} className="prow" style={{ whiteSpace: "nowrap", padding: "4px 0" }}>
+            <Glyph k={glyph(d.status)} size={14} />
+            <div style={{ flex: 1, minWidth: 0, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis" }}>
+              {test ? <button className="lnk2" style={{ fontSize: 14 }} onClick={() => setModal(true)} title="Open the test plan, or generate one">{d.name}</button> : d.name}
+            </div>
+            {d.pg && <span className="pill sm" style={{ background: "#eceafb", color: "#4338ca" }} title="Drafted in Playground">Playground</span>}
+            {d.by && <span className="k" style={{ fontSize: 12 }}>{d.by}</span>}
+            <span className={`pill sm ${d.status === "done" ? "done" : d.status === "in_progress" ? "prog" : "idle"}`}>{tab === "Ingest" ? (d.status === "done" ? "Ingested" : "Not ingested") : LABEL[d.status]}</span>
+          </div>);
+      })}
+      {modal && <TestPlanModal ingestedPct={pct} have={have} total={SOURCES.length} made={planDone} onMake={() => setPlanDone(true)} onClose={() => setModal(false)} />}
     </div>
   );
 }
