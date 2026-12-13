@@ -34,12 +34,12 @@ const nav = ({ isActive }: { isActive: boolean }) => "nav" + (isActive ? " activ
 
 type Item = { to: string; label: string; under: string };
 const MAIN: Item[] = [
-  { to: "/initiatives", label: "Initiatives", under: "/initiatives" },
-  { to: "/dashboards", label: "Dashboards", under: "/dashboards" },
-  { to: "/automation", label: "Automation", under: "/automation" },
-  { to: "/status/me", label: "My Status", under: "/status" },
-  { to: "/playground", label: "Playground", under: "/playground" },
   { to: "/exec", label: "Executive Pulse", under: "/exec" },
+  { to: "/dashboards", label: "Dashboards", under: "/dashboards" },
+  { to: "/initiatives", label: "Initiatives", under: "/initiatives" },
+  { to: "/status/me", label: "My Status", under: "/status" },
+  { to: "/automation", label: "Automation", under: "/automation" },
+  { to: "/playground", label: "Playground", under: "/playground" },
 ];
 const SETTINGS: Item[] = [
   { to: "/settings/connections", label: "Connections", under: "/settings/connections" },
