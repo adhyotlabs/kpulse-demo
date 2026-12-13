@@ -171,5 +171,15 @@ for m, month in enumerate(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10"
         usd = round(base * (1.04 ** m) * R.uniform(0.95, 1.05) * (1.25 if (svc, month) == ("Data transfer", "2026-11") else 1))
         put("cloud", "cost", f"demo-{month}|{svc}", {"month": month, "service": svc, "category": cat, "owner": owner, "usd": usd})
 
+# My Status > Action items: a couple per person so the widget is not empty (the table is empty in the frozen snapshot)
+con.execute("delete from action_items")
+for who, text, by, done, d in [
+    ("kunal-deshpande", "Read the CSV import design doc (CORE-130)", "anand-rao", 0, 5), ("kunal-deshpande", "Set up local dev environment and run the API tests", "anand-rao", 1, 6),
+    ("anand-rao", "Review the Kestrel duplicate-assets fix before Friday", "kavita-nair", 0, 4), ("anand-rao", "Agree the API rate-limit numbers with Web", "kavita-nair", 0, 3),
+    ("pooja-bhattacharya", "Look into the three failing smoke tests", "anand-rao", 0, 2), ("pooja-bhattacharya", "Add the new fixtures to the nightly run", "pooja-bhattacharya", 1, 5),
+]:
+    at = datetime(2026, 12, 7 - d, 10, 0).strftime("%Y-%m-%d %H:%M:%S.000000")
+    con.execute("insert into action_items(person, text, created_by, done, created_at, done_at) values (?,?,?,?,?,?)", (who, text, by, done, at, at if done else None))
+
 con.commit()
 print(con.execute("select source, kind, count(*) from records group by 1,2").fetchall())

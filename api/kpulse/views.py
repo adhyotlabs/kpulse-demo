@@ -365,19 +365,12 @@ def person_work(username: str, quarters: list[dict], inits: list[dict], epics: l
     for t in mine:
         if t["status"] not in OPEN:
             continue
-        reasons = (["No priority"] if t.get("priority") in (None, "none", "") else []) + (["No estimate"] if t.get("estimate") is None else []) \
-            + (["No epic"] if not t.get("epic") else [])
+        reasons = []  # demo: only idle tickets; the chip shows status and age (no "no epic / no priority" noise)
         idle = (today - d(t["updated"])).days if t.get("updated") else 0  # no date, nothing to say
         if idle > STALE_DAYS:
             reasons.append(f"No update for {idle} days")
         if reasons:
             attention.append({**task(t), "reasons": reasons})
-    for r in rows:
-        if r["key"] in leads:
-            for t in under(r, {e["key"] for e in r["epics"]}, tickets):
-                if (t["status"] in OPEN and not t.get("assignee") and t.get("priority") in ("urgent", "high") and all(a["key"] != t["key"] for a in attention)
-                        and (leads[r["key"]] is None or t.get("team") in leads[r["key"]])):
-                    attention.append({**task(t), "reasons": [f"Unassigned · {t['priority']}"]})
     attention.sort(key=lambda a: (-len(a["reasons"]), a["key"]))
     theirs = sorted((p for p in prs if p.get("author") == username), key=lambda p: p.get("updated") or "", reverse=True)[:10]
     runs = [{k: p.get(k) for k in ("repo", "number", "title", "ci", "ticket")} for p in theirs if p.get("ci")]
