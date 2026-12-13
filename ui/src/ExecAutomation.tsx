@@ -5,7 +5,7 @@ export type AutoGroups = Record<"type" | "category" | "initiative" | "team", { k
 type Layer = { type: string; count: number; passed: number; failed: number };
 const GREEN = "#2E7D5B", RED = "#B42318", AMBER = "#D9A400";
 // top to bottom: the flakiest, most expensive tests are few; the cheap ones are the wide base
-const SHADE: Record<string, string> = { llm: "#DDD9FA", ui: "#C7C2F5", api: "#9C95EC", db: "#6E66DE", unit: "#4F46E5" };
+const SHADE: Record<string, [string, string]> = { llm: ["#E9E6FC", "#D3CEF8"], ui: ["#D3CEF8", "#B5AEF1"], api: ["#A9A2EE", "#8A82E6"], db: ["#7B72E0", "#5F56D6"], unit: ["#5B52DA", "#4338CA"] };
 const BY: [keyof AutoGroups, string][] = [["type", "Type"], ["category", "Category"], ["initiative", "Initiative"], ["team", "Team"]];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const label = (by: keyof AutoGroups, k: string) => by === "team" ? teamName(k) : by === "type" && k.length <= 3 && k !== "llm" ? k.toUpperCase() : by === "type" && k === "llm" ? "LLM" : cap(k.replace(/-/g, " "));
@@ -16,15 +16,17 @@ export default function ExecAutomation({ pyramid, groups }: { pyramid: Layer[]; 
   const [by, setBy] = useState<keyof AutoGroups>("type");
   const n = pyramid.length, H = 62;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(250px, 0.9fr) 1.6fr", gap: 28, alignItems: "start" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28, alignItems: "start" }}>
       <div role="img" aria-label={`Test pyramid: ${pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`}>
         <div className="k" style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>Test pyramid, by type</div>
         {pyramid.map((p, i) => {
           const top = (50 * i) / n, bot = (50 * (i + 1)) / n, pass = p.count ? Math.round((100 * p.passed) / p.count) : 0;
           return (
-            <div key={p.type} style={{ display: "flex", alignItems: "center", gap: 10, height: H }}>
-              <div style={{ width: 130, height: H - 2, flex: "none", background: SHADE[p.type], clipPath: `polygon(${50 - top}% 0, ${50 + top}% 0, ${50 + bot}% 100%, ${50 - bot}% 100%)` }} />
-              <div style={{ fontSize: 13, lineHeight: 1.25 }}><b>{label("type", p.type)}</b> <span style={{ fontSize: 16, fontWeight: 700 }}>{p.count}</span>
+            <div key={p.type} style={{ display: "flex", alignItems: "center", height: H }}>
+              <div style={{ width: 250, height: H - 4, flex: "none", background: `linear-gradient(90deg, ${SHADE[p.type][0]}, ${SHADE[p.type][1]})`, clipPath: `polygon(${50 - top}% 0, ${50 + top}% 0, ${50 + bot}% 100%, ${50 - bot}% 100%)`, display: "grid", placeItems: "center" }}>
+                {i >= 2 && <b style={{ color: "#fff", fontSize: 17 }}>{p.count}</b>}</div>
+              <div style={{ flex: 1, minWidth: 16, borderTop: "1px dashed #CFC8BC", margin: "0 8px" }} />
+              <div style={{ width: 128, flex: "none", fontSize: 13, lineHeight: 1.25 }}><b style={{ fontSize: 15 }}>{label("type", p.type)}</b> <span style={{ fontWeight: 700 }}>{p.count}</span>
                 <div className="k" style={{ fontSize: 11 }}><span style={{ color: tone(pass), fontWeight: 600 }}>{pass}% pass</span> · {p.failed} failed</div></div>
             </div>);
         })}
