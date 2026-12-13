@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Loading, Page } from "../Shell";
 import { month, statusClass, statusLabel, teamName, usd } from "../format";
+import { OrgFilters, useOrgFilter, type Org } from "../OrgFilters";
 import { useApi } from "../useApi";
 
 type Team = { team: string; tokens: number };
@@ -15,7 +16,7 @@ type Data = {
   automation: { tests: number; pass_pct: number | null; last_run: string | null; pyramid: { type: string; count: number }[] };
   ci: { runs: number; green_pct: number | null; by_job: { name: string; runs: number; green_pct: number | null }[]; latest: string[]; deploys: number; deploy_green_pct: number | null };
   prod: { uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
-  synced_at: string | null;
+  org: Org; synced_at: string | null;
 };
 
 const GREEN = "#2E7D5B", RED = "#B42318", AMBER = "#D9A400", INDIGO = "#4F46E5";
@@ -67,7 +68,8 @@ const Tile = ({ label, value, sub, color, title }: { label: string; value: React
 );
 
 export default function ExecPulse() {
-  const { data, error } = useApi<Data>("/api/exec");
+  const f = useOrgFilter();
+  const { data, error } = useApi<Data>(`/api/exec?${f.query}`);
   if (!data) return <Page title="Executive Pulse"><Loading error={error} /></Page>;
   const { bugs, ai, automation: au, ci, prod, health } = data;
   const okrTotal = Object.values(data.okr_counts).reduce((a, b) => a + b, 0);
@@ -77,6 +79,7 @@ export default function ExecPulse() {
   const maxPy = Math.max(1, ...au.pyramid.map((p) => p.count));
   return (
     <Page title="Executive Pulse" wide intro={`The numbers that matter. Finance as of the end of ${month(data.as_of)} · demo snapshot.`}>
+      <OrgFilters org={data.org} f={f} note="Narrows tests, bugs, AI usage and commits; finance, CI and prod stay company-wide" />
       <div className="dtiles" aria-label="Key numbers">
         <Tile label="Health score" value={health.score ?? "–"} color={tone(health.score, 85, 70)} sub="of 100" title={`The average of: ${health.parts.map((p) => `${p.label} ${pct(p.pct)}`).join(", ")}`} />
         <Tile label="Automation pass" value={pct(au.pass_pct)} color={tone(au.pass_pct, 95, 85)} sub={`of ${au.tests} tests, latest run`} />

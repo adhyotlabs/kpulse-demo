@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { GoLink } from "../links";
 import { AgentUsage, Agents } from "../AgentUsage";
 import { Aws, AwsSpend } from "../AwsSpend";
+import { OrgFilters, useOrgFilter } from "../OrgFilters";
 import { ListPanel } from "../ListPanel";
 import { Icon } from "../Icons";
 import { Loading, Page } from "../Shell";
@@ -143,16 +144,10 @@ export function BarWidget<T extends { name?: string }>({ title, period, total, d
 
 export default function Automation() {
   const { name } = usePeople();
-  const [dir, setDir] = useState(""), [em, setEm] = useState(""), [team, setTeam] = useState("");
-  const { data: a, error } = useApi<Auto>(`/api/automation?${new URLSearchParams({ director: dir, em, team })}`);
+  const f = useOrgFilter(), { dir, em, team } = f;
+  const { data: a, error } = useApi<Auto>(`/api/automation?${f.query}`);
   if (!a) return <Page title="Automation" wide><Loading error={error} /></Page>;
   const l = a.last;
-  const dirs = a.org, ems = a.org.filter((d) => !dir || d.director === dir).flatMap((d) => d.ems);
-  const teams = ems.filter((e) => !em || e.em === em).flatMap((e) => e.teams).sort();
-  const pick = (set: (v: string) => void, ...reset: ((v: string) => void)[]) => (e: React.ChangeEvent<HTMLSelectElement>) => { set(e.target.value); reset.forEach((r) => r("")); };  // a parent change clears the levels under it
-  const sel = (label: string, value: string, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void, opts: [string, string][]) => (
-    <label className="k" style={{ display: "flex", alignItems: "center", gap: 6 }}>{label}
-      <select value={value} onChange={onChange} style={{ minHeight: 34, fontSize: 14 }}><option value="">All</option>{opts.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>);
   const k = a.kpi, dur = (n: number) => (n >= 3600 ? `${Math.floor(n / 3600)}h ${Math.round((n % 3600) / 60)}m` : n >= 60 ? `${Math.floor(n / 60)}m ${n % 60}s` : `${n}s`);
   const tile = (label: string, v: React.ReactNode, sub: string, color?: string) =>
     <div className="card tile" key={label}><div className="k">{label}</div><div className="v" style={{ color }}>{v}</div><div className="k" style={{ fontSize: 13 }}>{sub}</div></div>;
@@ -214,13 +209,7 @@ export default function Automation() {
         {tile("Tests Automated", k.automated, "last month")}
         {tile("Time to Release", k.release_seconds == null ? "–" : dur(k.release_seconds), "average service run to Prod")}
       </div>
-      <div className="row" style={{ gap: 18, margin: "14px 0" }} aria-label="Filters">
-        {sel("Director", dir, pick(setDir, setEm, setTeam), dirs.map((d) => [d.director, d.name]))}
-        {sel("EM", em, pick(setEm, setTeam), ems.map((e) => [e.em, e.name]))}
-        {sel("Team", team, pick(setTeam), teams.map((t) => [t, teamName(t)]))}
-        {(dir || em || team) && <button className="btn" style={{ minHeight: 34, fontSize: 14 }} onClick={() => { setDir(""); setEm(""); setTeam(""); }}>Clear</button>}
-        <span className="k" style={{ marginLeft: "auto" }}>Engineering only</span>
-      </div>
+      <OrgFilters org={a.org} f={f} note="Engineering only" />
       <div className="widgets">
         <BarWidget {...props.service} /><BarWidget {...props.runs} />
         <BarWidget {...props.jobs} /><BarWidget {...props.prc} /><AgentUsage usage={a.agents} /><AwsSpend aws={a.aws} />

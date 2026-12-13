@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from kpulse import views
 from kpulse.agent_usage import agent_usage
-from kpulse.exec_extra import cloud_costs, exec_extra
+from kpulse.exec_extra import cloud_costs, exec_extra, teams_under
 from kpulse.work_queue import with_waves
 from kpulse.config import settings
 from kpulse.auth import User, current_user
@@ -147,11 +147,12 @@ def people(session: Session = Depends(get_session)):
 
 
 @router.get("/exec")
-def exec_pulse(session: Session = Depends(get_session)):
+def exec_pulse(director: str = "", em: str = "", team: str = "", session: Session = Depends(get_session)):
+    people = records(session, "people", "person")
     out = views.exec_pulse(records(session, "finance", "month"), records(session, "finance", "cash"),
                            records(session, "people", "person"), records(session, "customers", "customer"),
                            records(session, "planning", "initiative"), records(session, "planning", "quarter"),
                            records(session, "plane", "ticket"), records(session, "gitea", "commit"), today())
-    extra = exec_extra(automation_of(session), records(session, "plane", "ticket"), records(session, "people", "person"), records(session, "agentusage", "usage"),
-                       records(session, "monitoring", "service"), out["okr_counts"], views.OPEN, today())
-    return {**out, **extra, "synced_at": synced_at(session, "finance", "people", "customers", "planning", "plane", "gitea")}
+    extra = exec_extra(automation_of(session, director, em, team), records(session, "plane", "ticket"), people, records(session, "agentusage", "usage"),
+                       records(session, "monitoring", "service"), out["okr_counts"], views.OPEN, today(), teams_under(people, director, em, team))
+    return {**out, **extra, "org": views.org_tree(people), "synced_at": synced_at(session, "finance", "people", "customers", "planning", "plane", "gitea")}

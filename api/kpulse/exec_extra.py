@@ -3,14 +3,26 @@ The test, CI and commit numbers come from views.automation (the Automation page)
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
+from kpulse import views
 from kpulse.agent_usage import _tokens
 
 PYRAMID = ["smoke", "ui", "api", "unit"]  # top to bottom
 rate = lambda n, of: round(100 * n / of) if of else None  # noqa: E731
 
 
-def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], okr_counts: dict, open_statuses, today: date) -> dict:
+def teams_under(people: list[dict], director: str = "", em: str = "", team: str = "") -> set[str] | None:
+    """The teams a Director > EM > Team filter leaves in; None = no filter (everything, including work with no team)."""
+    if not (director or em or team):
+        return None
+    return {t for d in views.org_tree(people) if not director or d["director"] == director for e in d["ems"] if not em or e["em"] == em
+            for t in e["teams"] if not team or t == team}
+
+
+def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], okr_counts: dict, open_statuses, today: date,
+               teams: set[str] | None = None) -> dict:
     team_of = {p["username"]: p.get("team") for p in people}
+    mine = lambda t: teams is None or t in teams  # noqa: E731
+    tickets = [t for t in tickets if mine(t.get("team"))]
     since = (today - timedelta(days=30)).isoformat()
 
     # bugs: external = a customer reported it (label customer:<name>); escape rate = share of the last 90 days' bugs that were external
@@ -26,7 +38,7 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
                 "by_team": sorted(({"team": k, "internal": v["internal"], "external": v["external"]} for k, v in by_team.items()), key=lambda r: -(r["internal"] + r["external"]))}
 
     # AI usage: tokens by team (the person who ran the session) and by ticket, last 30 days
-    rows = [r for r in usage if (r.get("at") or "")[:10] >= since]
+    rows = [r for r in usage if (r.get("at") or "")[:10] >= since and mine(team_of.get(r.get("character")))]
     team_tok: Counter = Counter()
     tick_tok: Counter = Counter()
     for r in rows:

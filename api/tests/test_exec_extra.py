@@ -23,3 +23,11 @@ def test_exec_extra_counts_external_bugs_and_averages_the_health_score():
     out = exec_extra(auto, bugs, [], [], [{"service": "s", "status": "up", "uptime_30d": 99.0}], {"on_track": 1}, {"todo"}, TODAY)
     assert out["bugs"]["external"] == 1 and out["bugs"]["escape_pct"] == 50 and out["ai"]["commit_pct"] == 25
     assert out["health"]["score"] == round((90 + 100 + 99.0 + 100) / 4)
+
+
+def test_a_team_filter_narrows_bugs():
+    bugs = [{"key": "A-1", "type": "Bug", "team": "CORE", "status": "todo", "labels": [], "created": "2026-12-01", "title": "t"},
+            {"key": "B-1", "type": "Bug", "team": "WEB", "status": "todo", "labels": [], "created": "2026-12-01", "title": "t"}]
+    auto = {"commits": {"ai": 0, "total": 0}, "types": {}, "tests": 0, "last": None, "jobs": [], "kpi": {"pass_pct": None, "deploys": 0, "green_pct": None}}
+    assert exec_extra(auto, bugs, [], [], [], {}, {"todo"}, TODAY, {"CORE"})["bugs"]["open"] == 1
+    assert exec_extra(auto, bugs, [], [], [], {}, {"todo"}, TODAY)["bugs"]["open"] == 2
