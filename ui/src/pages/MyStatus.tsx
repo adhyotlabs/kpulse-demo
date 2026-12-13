@@ -1,5 +1,5 @@
 import { ResultsPanel, type AutoGroups } from "../ExecAutomation";
-import { Glyph } from "../Glyphs";
+import { Glyph, WithGlyph } from "../Glyphs";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { GoLink, itemHref } from "../links";
@@ -24,7 +24,7 @@ type Run = { repo: string; number: number; title: string; ci: string; ticket: st
 type Action = { id: number; person: string; text: string; created_by: string; done: boolean; created_at: string };
 type Chat = { connected: boolean; total: number; channels: { name: string; count: number }[]; latest: { channel: string; at: string; text: string; id: string }[] };
 type Blocker = { text: string; by: string; at: string };
-type Work = { chat: Chat; chat_url: string; initiatives: Init[]; sprint: { name: string } | null; sprint_tickets: Tk[]; attention: (Tk & { reasons: string[] })[]; blocked: (Tk & { blocked_by: Blocker | null })[]; prs: PR[];
+type Work = { chat: Chat; chat_url: string; initiatives: Init[]; sprint: { name: string } | null; sprint_tickets: Tk[]; attention: (Tk & { reasons: string[] })[]; checks: { kind: string; text: string; detail: string }[]; blocked: (Tk & { blocked_by: Blocker | null })[]; prs: PR[];
   ci: { passed: number; failed: number; running: number; total: number; pass_pct: number | null; runs: Run[] }; plane: string; gitea: string;
   automation: { total: number; passed: number; failed: number; skipped: number; pass_pct: number | null; groups: AutoGroups; failing: { name: string; type: string | null }[] } };
 
@@ -126,7 +126,11 @@ function Card({ title, n, sub, children, blank = false, span = false, footer }: 
     </section>);
 }
 const Row = ({ left, sub, right }: { left: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) => (
-  <div className="prow"><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15 }}>{left}</div>{sub && <div className="k" style={{ fontSize: 13 }}>{sub}</div>}</div>{right}</div>);
+  <div className="prow" style={{ whiteSpace: "nowrap" }}>
+    <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: 8, overflow: "hidden" }}>
+      <div style={{ fontSize: 15, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{left}</div>
+      {sub && <div className="k" style={{ fontSize: 13, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>}
+    </div>{right}</div>);
 const Pill = ({ s }: { s: string }) => <span className={`pill ${statusClass(s)}`}><Glyph k={s} size={12} /> {statusLabel(s)}</span>;
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="empty" style={{ margin: "4px 0 0" }}>{children}</p>;
 const ciMark = (ci: string | null) => ci === "success" ? <span className="ci ok">✓ CI</span> : ci === "failure" || ci === "error" ? <span className="ci bad">✗ CI</span> : ci ? <span className="ci">… CI</span> : null;
@@ -143,9 +147,10 @@ function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onC
             {i.plan_key && <a className="plane" href={planUrl(plane, i.plan_key)} target="_blank" rel="noopener noreferrer" title="Open in Plane" aria-label="Open in Plane">↗</a>}</>}
             sub={`Theme-${i.theme_no ?? "?"} · ${i.why.join(" · ")}`} right={i.status ? <Pill s={i.status} /> : <span className="pill idle">Planned</span>} />))}
       </Card>
-      <Card title="Needs attention" n={w.attention.length}>
-        {w.attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : w.attention.map((t) => (
-          <Row key={t.key} left={tk(t)} sub={<>{t.reasons.map((r) => <span key={r} className="chipr">{r}</span>)}</>} />))}
+      <Card title="Needs attention" n={w.checks.length + w.attention.length}>
+        {w.checks.length + w.attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : <>
+          {w.checks.map((c) => <Row key={c.kind + c.text} left={<WithGlyph k={c.kind === "service" ? "failed" : c.kind}>{c.text}</WithGlyph>} sub={c.detail} />)}
+          {w.attention.map((t) => <Row key={t.key} left={tk(t)} right={<span style={{ display: "inline-flex", gap: 4 }}>{t.reasons.slice(0, 2).map((r) => <span key={r} className="chipr">{r}</span>)}</span>} />)}</>}
       </Card>
       <Card title="Blocked by" n={w.blocked.length}>
         {w.blocked.length === 0 ? <Empty>Nothing is blocking {who === "me" ? "you" : first}.</Empty> : w.blocked.map((t) => <BlockedRow key={t.key} t={t} tk={tk(t)} name={name} onChange={onChange} />)}

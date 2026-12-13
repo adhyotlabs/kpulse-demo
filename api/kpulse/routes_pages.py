@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from kpulse import views
 from kpulse.agent_usage import agent_usage
-from kpulse.exec_extra import cloud_costs, exec_extra, person_automation, teams_under
+from kpulse.exec_extra import cloud_costs, exec_extra, person_automation, person_checks, teams_under
 from kpulse.work_queue import with_waves
 from kpulse.config import settings
 from kpulse.auth import User, current_user
@@ -92,6 +92,7 @@ def person_work(username: str, session: Session = Depends(get_session), user: Us
     if out is None:
         raise HTTPException(404, f"nobody called {who}")
     out["automation"] = person_automation(who, records(session, "qa", "test"), records(session, "qa", "run"))
+    out["checks"] = person_checks(out["automation"], out["person"].get("team"), records(session, "jobs", "job"), today())
     return {**out, "plane": plane_base(), "gitea": f"{settings.gitea_public_url}/kpal", "chat_url": f"{settings.mattermost_public_url}/kpal",
             "synced_at": synced_at(session, "people", "plane", "gitea", "chat")}
 

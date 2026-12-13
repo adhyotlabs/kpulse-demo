@@ -30,6 +30,22 @@ def person_automation(who: str, catalogue: list[dict], runs: list[dict]) -> dict
             "failing": [{"name": t["name"].split("::")[-1], "type": t.get("type")} for t in ran if t["outcome"] in ("failed", "error")][:5]}
 
 
+def person_checks(auto: dict, team: str | None, jobs: list[dict], today: date) -> list[dict]:
+    """My Status, needs attention: a person's smoke and regression pass rates under their floor, and failing runs on their team's services."""
+    out = []
+    cats = {g["k"]: g for g in auto["groups"]["category"]}
+    for cat, floor in (("smoke", 95), ("regression", 90)):
+        g = cats.get(cat)
+        if g and g["total"] and (p := rate(g["passed"], g["total"])) < floor:
+            out.append({"kind": cat, "text": f"{cat.capitalize()} tests {p}% pass, under {floor}%", "detail": f"{g['failed']} of {g['total']} failing"})
+    week = (today - timedelta(days=7)).isoformat()
+    for j in jobs:
+        bad = [r for r in j.get("runs", []) if r["result"] != "success" and r["at"][:10] >= week] if team and j.get("team") == team else []
+        if bad:
+            out.append({"kind": "service", "text": f"{j['repo']} {j['name']} runs failing", "detail": f"{len(bad)} failed in the last 7 days"})
+    return out
+
+
 def teams_under(people: list[dict], director: str = "", em: str = "", team: str = "") -> set[str] | None:
     """The teams a Director > EM > Team filter leaves in; None = no filter (everything, including work with no team)."""
     if not (director or em or team):

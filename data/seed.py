@@ -81,7 +81,10 @@ def job_runs(repo, count, ok, event="push"):
 
 OWNER = {"service-vm-api": "CORE", "service-vm-ui": "WEB", "service-docs": "VULN", "scan-worker": "SCAN", "postgres": "CORE", "edge-proxy": "WEB", "qa-automation": "Quality"}  # who owns what, so the team filter reaches CI and prod
 for repo, count, ok in [("service-vm-api", 26, 0.88), ("service-vm-ui", 21, 0.92), ("service-docs", 9, 0.95)]:
-    put("jobs", "job", f"{repo}/ci.yml", {"repo": repo, "file": "ci.yml", "name": "ci", "team": OWNER[repo], "crons": [], "runs": job_runs(repo, count, ok)})
+    job_runs_ = job_runs(repo, count, ok)
+    if repo == "service-vm-api":
+        job_runs_[-1]["result"] = "failure"  # the newest run is red, so the owning team has something to look at
+    put("jobs", "job", f"{repo}/ci.yml", {"repo": repo, "file": "ci.yml", "name": "ci", "team": OWNER[repo], "crons": [], "runs": job_runs_})
 nightly = [r for r in rows("qa", "run") if r["event"] == "schedule" and int(r["run"]) >= 60]
 key = "qa-automation/staging-check.yml"
 job = json.loads(con.execute("select data from records where source='jobs' and key=?", (key,)).fetchone()[0])

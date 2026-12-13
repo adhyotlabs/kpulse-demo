@@ -327,7 +327,7 @@ def playbook(tickets: list[dict]) -> list[dict]:
     return out
 
 
-STALE_DAYS = 7  # an open ticket on someone with no update for this long needs their attention
+STALE_DAYS = 7  # an open ticket on someone with no update for more than this needs their attention
 ROLE_LABEL = [("em", "EM"), ("pm", "PM"), ("dev_lead", "Dev Lead"), ("qa_lead", "QA Lead")]
 
 
@@ -368,7 +368,7 @@ def person_work(username: str, quarters: list[dict], inits: list[dict], epics: l
         reasons = (["No priority"] if t.get("priority") in (None, "none", "") else []) + (["No estimate"] if t.get("estimate") is None else []) \
             + (["No epic"] if not t.get("epic") else [])
         idle = (today - d(t["updated"])).days if t.get("updated") else 0  # no date, nothing to say
-        if idle >= STALE_DAYS:
+        if idle > STALE_DAYS:
             reasons.append(f"No update for {idle} days")
         if reasons:
             attention.append({**task(t), "reasons": reasons})
