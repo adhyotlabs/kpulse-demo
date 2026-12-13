@@ -18,7 +18,7 @@ def teams_under(people: list[dict], director: str = "", em: str = "", team: str 
             for t in e["teams"] if not team or t == team}
 
 
-def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None) -> dict:
+def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[dict], services: list[dict], open_statuses, today: date, teams: set[str] | None = None, commits: list[dict] | None = None) -> dict:
     team_of = {p["username"]: p.get("team") for p in people}
     mine = lambda t: teams is None or t in teams  # noqa: E731
     tickets = [t for t in tickets if mine(t.get("team"))]
@@ -45,7 +45,8 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     bugs_out = {"open": sum(sum(c.values()) for c in by_team.values()), "external": open_ext, "escape_pct": rate(sum(ext(t) for t in recent), len(recent)),
                 "by_team": sorted(({"team": k, "internal": v["internal"], "external": v["external"]} for k, v in by_team.items()), key=lambda r: -(r["internal"] + r["external"]))}
     cs = {"incidents": sum(x.get("incidents_30d", 0) for x in services), "open": bugs_out["open"], "escape_pct": bugs_out["escape_pct"],
-          "escalated": sorted(c for c, n in per_customer.items() if n >= 2), "trend": trend}
+          "escalated": sorted(c for c, n in per_customer.items() if n >= 2), "trend": trend,
+          "customers": [{"customer": c, "open": n} for c, n in per_customer.most_common(6)]}
 
     # AI usage: tokens by team (the person who ran the session) and by ticket, last 30 days
     rows = [r for r in usage if (r.get("at") or "")[:10] >= since and mine(team_of.get(r.get("character")))]
@@ -86,7 +87,31 @@ def exec_extra(auto: dict, tickets: list[dict], people: list[dict], usage: list[
     parts = [("Test pass", automation["pass_pct"]), ("CI green", ci["green_pct"]), ("Prod uptime", prod["uptime_pct"])]
     known = [v for _, v in parts if v is not None]
     health = {"score": round(sum(known) / len(known)) if known else None, "parts": [{"label": k, "pct": v} for k, v in parts]}
-    return {"health": health, "bugs": bugs_out, "cs": cs, "ai": ai, "automation": automation, "ci": ci, "prod": prod}
+    # the same numbers split by team, for the pop-ups
+    tt: dict[str, Counter] = defaultdict(Counter)
+    for t in (last or {}).get("tests", []):
+        if t.get("team") and t["outcome"] != "not_run":
+            tt[t["team"]][t["outcome"]] += 1
+    cm: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for c in commits or []:
+        tm = team_of.get(c.get("author"))
+        if tm and mine(tm) and (c.get("at") or "")[:10] >= since:
+            cm[tm][0] += bool(c.get("ai"))
+            cm[tm][1] += 1
+    fixed: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for t in recent:
+        fixed[t["team"]][0] += t["status"] == "done"
+        fixed[t["team"]][1] += 1
+    tok = {r["team"]: r["tokens"] for r in ai["by_team"]}
+    teams_out = []
+    for tm in sorted({*tt, *by_team, *fixed} - {None}):  # engineering teams: those with tests or tickets
+        n = sum(tt[tm].values())
+        teams_out.append({"team": tm, "tests": n, "pass_pct": rate(tt[tm]["passed"], n), "failed": tt[tm]["failed"] + tt[tm]["error"],
+                          "open_bugs": sum(by_team[tm].values()) if tm in by_team else 0, "external": by_team[tm]["external"] if tm in by_team else 0,
+                          "fix_pct": rate(*fixed[tm]) if tm in fixed else None, "commits": cm[tm][1] if tm in cm else 0,
+                          "ai_commit_pct": rate(*cm[tm]) if tm in cm else None, "tokens": tok.get(tm, 0)})
+    teams_out.sort(key=lambda r: (r["pass_pct"] is None, r["pass_pct"] or 0))  # weakest tests first
+    return {"teams": teams_out, "health": health, "bugs": bugs_out, "cs": cs, "ai": ai, "automation": automation, "ci": ci, "prod": prod}
 
 
 def cloud_costs(rows: list[dict], today: date) -> dict:

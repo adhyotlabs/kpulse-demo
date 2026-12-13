@@ -3,15 +3,17 @@ import { Loading, Page } from "../Shell";
 import { month, teamName } from "../format";
 import { OrgFilters, useOrgFilter, type Org } from "../OrgFilters";
 import { useApi } from "../useApi";
+import ExecModal from "../ExecModal";
 
-type Data = {
+export type Data = {
+  teams: { team: string; tests: number; pass_pct: number | null; failed: number; open_bugs: number; external: number; fix_pct: number | null; commits: number; ai_commit_pct: number | null; tokens: number }[];
   as_of: string | null;
-  cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; trend: { week: string; created: number; resolved: number }[] };
+  cs: { incidents: number; open: number; escape_pct: number | null; escalated: string[]; customers: { customer: string; open: number }[]; trend: { week: string; created: number; resolved: number }[] };
   health: { score: number | null; parts: { label: string; pct: number | null }[] };
   bugs: { open: number; external: number; escape_pct: number | null; by_team: { team: string; internal: number; external: number }[] };
   ai: { tokens: number; sessions: number; commit_pct: number | null; by_day: { day: string; tokens: number }[]; by_team: { team: string; tokens: number }[]; by_ticket: { ticket: string; title: string; tokens: number }[] };
   automation: { tests: number; pass_pct: number | null; last_run: string | null; pyramid: { type: string; count: number }[] };
-  ci: { runs: number; green_pct: number | null; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
+  ci: { runs: number; green_pct: number | null; by_job: { name: string; runs: number; green_pct: number | null }[]; weakest: { name: string; repo: string; green_pct: number } | null; latest: string[]; deploys: number };
   prod: { uptime_pct: number | null; incidents: number; services: { service: string; status: string; uptime_30d: number; p95_ms: number; incidents_30d: number }[] };
   org: Org; synced_at: string | null;
 };
@@ -22,15 +24,15 @@ const pct = (n: number | null | undefined) => (n == null ? "–" : `${n}%`);
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
 const tone = (p: number | null, good: number, ok: number) => (p == null ? undefined : p >= good ? GREEN : p >= ok ? AMBER : RED);
 // the widgets each KPI tile is made from: clicking a tile highlights them
-const BELONGS: Record<string, string[]> = { health: ["Automation", "CI runs", "Prod monitoring"], automation: ["Automation"], bugs: ["CS Issues"], ai: ["AI usage"], prod: ["Prod monitoring"] };
+const BELONGS: Record<string, string[]> = { health: ["Automation", "CI runs", "Prod monitoring"], automation: ["Automation"], ci: ["CI runs"], bugs: ["CS Issues"], ai: ["AI usage"], prod: ["Prod monitoring"] };
 type S = "good" | "watch" | "act";
 const grade = (p: number | null, good: number, ok: number): S | undefined => (p == null ? undefined : p >= good ? "good" : p >= ok ? "watch" : "act");
 
 /** One card: title and a status pill, a big number with one line of meaning, then a picture that fills what is left. */
-const Card = ({ title, window, big, bigColor, line, className, lit, children }: { title: string; window: string; big: ReactNode; bigColor?: string; line: ReactNode; className: string; lit: boolean | null; children?: ReactNode }) => (
+const Card = ({ title, window, big, bigColor, line, className, lit, onOpen, children }: { title: string; window: string; onOpen: () => void; big: ReactNode; bigColor?: string; line: ReactNode; className: string; lit: boolean | null; children?: ReactNode }) => (
   <section className={`card excard ${className}`} aria-label={title} style={{ transition: "opacity .15s, box-shadow .15s", opacity: lit === false ? 0.45 : 1, boxShadow: lit ? `0 0 0 3px ${INDIGO}` : undefined }}>
     <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}><b>{title}</b><span className="pill" title="Period of data shown" style={{ background: "#eceafb", color: "#4338ca" }}>{window}</span></div>
-    <div><div className="v" style={{ color: bigColor, lineHeight: 1.1 }}>{big}</div><div className="k" style={{ fontSize: 13, marginTop: 2 }}>{line}</div></div>
+    <div><button className="v bignum" title="Click for the numbers behind this" onClick={onOpen} style={{ color: bigColor, lineHeight: 1.1 }}>{big}</button><div className="k" style={{ fontSize: 13, marginTop: 2 }}>{line}</div></div>
     {children}
   </section>
 );
@@ -45,7 +47,7 @@ const Mini = ({ label, text, value, max, segs }: { label: string; text: string; 
 );
 
 const Tile = ({ label, value, sub, color, title, on, onClick }: { label: string; value: ReactNode; sub: string; color?: string; title?: string; on: boolean; onClick: () => void }) => (
-  <button className="card tile tilebtn" title={title ?? "Click to highlight where this comes from"} aria-pressed={on} onClick={onClick} style={{ boxShadow: on ? `0 0 0 3px ${INDIGO}` : undefined }}>
+  <button className="card tile tilebtn" title={title ?? "Click for the numbers behind this"} aria-pressed={on} onClick={onClick} style={{ boxShadow: on ? `0 0 0 3px ${INDIGO}` : undefined }}>
     <div className="k">{label}</div><div className="v" style={{ color }}>{value}</div><div className="k" style={{ fontSize: 13 }}>{sub}</div>
   </button>
 );
@@ -54,9 +56,7 @@ export default function ExecPulse() {
   const f = useOrgFilter();
   const [tile, setTile] = useState<string | null>(null);
   const pick = (id: string) => {
-    const next = tile === id ? null : id;
-    setTile(next);
-    if (next) document.querySelector(`[aria-label="${BELONGS[next][0]}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setTile(id);
   };
   const lit = (title: string) => (tile ? BELONGS[tile].includes(title) : null);
   const { data, error } = useApi<Data>(`/api/exec?${f.query}`);
@@ -76,7 +76,7 @@ export default function ExecPulse() {
         <Tile on={tile === "prod"} onClick={() => pick("prod")} label="Prod uptime" value={prod.uptime_pct == null ? "–" : `${prod.uptime_pct}%`} color={tone(prod.uptime_pct, 99.9, 99.5)} sub={`${prod.incidents} incidents in 30 days`} />
       </div>
       <div className="exgrid">
-        <Card className="ex4" title="CS Issues" lit={lit("CS Issues")} window="60d" big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
+        <Card className="ex4" title="CS Issues" onOpen={() => pick("bugs")} lit={lit("CS Issues")} window="60d" big={`${cs.open} open`} line="customer-facing issues, incidents and escalations">
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, minHeight: 0 }}>
             <div className="fill" style={{ justifyContent: "space-evenly" }}>
               {([["Incidents", "last 30 days", String(cs.incidents), cs.incidents > 3 ? AMBER : undefined], ["Open issues", `${bugs.external} from customers`, String(cs.open), undefined],
@@ -105,14 +105,14 @@ export default function ExecPulse() {
             </div>
           </div>
         </Card>
-        <Card className="ex4" title="CI runs" lit={lit("CI runs")} window="30d" big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
+        <Card className="ex4" title="CI runs" onOpen={() => pick("ci")} lit={lit("CI runs")} window="30d" big={`${pct(ci.green_pct)} green`} bigColor={tone(ci.green_pct, 90, 75)} line={`${ci.runs} runs · ${ci.deploys} staging deploys, last 30 days`}>
           <div className="fill">
             <div role="img" aria-label="Latest CI runs, oldest first" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4 }}>
               {ci.latest.map((r, i) => <span key={i} title={r} style={{ aspectRatio: "1", borderRadius: 3, background: r === "success" ? GREEN : RED }} />)}</div>
             {ci.weakest && <div className="k" style={{ fontSize: 13 }}>Weakest: <b style={{ color: "var(--ink)" }}>{ci.weakest.repo} · {ci.weakest.name}</b>, green in {ci.weakest.green_pct}% of runs</div>}
           </div>
         </Card>
-        <Card className="ex4" title="Prod monitoring" lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
+        <Card className="ex4" title="Prod monitoring" onOpen={() => pick("prod")} lit={lit("Prod monitoring")} window="30d" big={`${prod.services.length - bad} of ${prod.services.length} healthy`}
           line={`${prod.uptime_pct ?? "–"}% uptime · ${prod.incidents} incidents, last 30 days`}>
           <div className="fill" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "space-evenly", gap: "8px 12px" }}>
             {prod.services.map((s) => (
@@ -122,7 +122,7 @@ export default function ExecPulse() {
               </div>))}
           </div>
         </Card>
-        <Card className="ex8" title="AI usage" window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
+        <Card className="ex8" title="AI usage" onOpen={() => pick("ai")} window="30d" lit={lit("AI usage")} big={tok(ai.tokens)} line={`tokens in ${ai.sessions} sessions, last 30 days · ${pct(ai.commit_pct)} of commits AI-assisted`}>
           <div className="k" style={{ fontWeight: 600, fontSize: 12 }}>Tokens per day, last 14 days</div>
           <div role="img" aria-label={`Tokens per day: ${ai.by_day.map((d) => `${d.day} ${tok(d.tokens)}`).join(", ")}`} style={{ flex: 1, minHeight: 60, display: "flex", alignItems: "flex-end", gap: 4 }}>
             {ai.by_day.map((d) => <span key={d.day} title={`${d.day}: ${tok(d.tokens)}`} style={{ flex: 1, height: `${Math.max(3, (100 * d.tokens) / maxDay)}%`, background: d.tokens ? INDIGO : "#EDE8E0", borderRadius: "2px 2px 0 0" }} />)}
@@ -134,7 +134,7 @@ export default function ExecPulse() {
               {ai.by_ticket.slice(0, 4).map((t) => <Mini key={t.ticket} label={t.ticket} text={tok(t.tokens)} value={t.tokens} max={maxTk} />)}</div>
           </div>
         </Card>
-        <Card className="ex4" title="Automation" lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
+        <Card className="ex4" title="Automation" onOpen={() => pick("automation")} lit={lit("Automation")} window="latest run" big={`${pct(au.pass_pct)} passing`} bigColor={tone(au.pass_pct, 95, 85)} line={`${au.tests} tests · wide base, narrow top`}>
           <div className="fill" role="img" aria-label={`Test pyramid: ${au.pyramid.map((p) => `${p.count} ${p.type}`).join(", ")}`} style={{ alignItems: "center", justifyContent: "stretch" }}>
             {au.pyramid.map((p) => (
               <div key={p.type} style={{ flex: 1, width: `${30 + (70 * p.count) / maxPy}%`, background: PYRAMID_COLOR[p.type], color: p.type === "smoke" || p.type === "ui" ? "#22206B" : "#fff", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 14, minHeight: 34 }}>
@@ -142,6 +142,7 @@ export default function ExecPulse() {
           </div>
         </Card>
       </div>
+      {tile && <ExecModal id={tile} data={data} onClose={() => setTile(null)} />}
     </Page>
   );
 }
