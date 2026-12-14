@@ -84,6 +84,12 @@ def chat_of(session: Session, who: str) -> dict:
     return {"connected": bool(status.get("connected")),
             "week": next((w for w in records(session, "chat", "week") if w.get("username") == who), None)}
 
+def blocking(blocked: list[dict], tk: dict) -> list[dict]:
+    """The tickets that block these blocked tickets, named in the notes ("CORE-52: waiting on ...")."""
+    return [{"key": k, "title": tk[k]["title"], "assignee": tk[k].get("assignee"), "status": tk[k]["status"], "blocks": b["key"],
+             "age": (today() - date.fromisoformat(tk[k]["updated"][:10])).days if tk[k].get("updated") else 0}
+            for b in blocked if b.get("blocked_by") for k in dict.fromkeys(re.findall(r"\b[A-Z]{2,8}-\d+\b", b["blocked_by"]["text"])) if k in tk and k != b["key"]]
+
 @router.get("/people/{username}/work")
 def person_work(username: str, session: Session = Depends(get_session), user: User = Depends(current_user)):
     who = user.username if username == "me" else username
@@ -95,10 +101,7 @@ def person_work(username: str, session: Session = Depends(get_session), user: Us
         raise HTTPException(404, f"nobody called {who}")
     out["automation"] = person_automation(who, records(session, "qa", "test"), records(session, "qa", "run"))
     out["checks"] = person_checks(out["automation"], out["person"].get("team"), records(session, "jobs", "job"), today())
-    tk = {x["key"]: x for x in records(session, "plane", "ticket")}  # the tickets that block this person's blocked tickets, named in the notes ("CORE-52: waiting on ...")
-    out["blockers"] = [{"key": k, "title": tk[k]["title"], "assignee": tk[k].get("assignee"), "status": tk[k]["status"], "blocks": b["key"],
-                        "age": (today() - date.fromisoformat(tk[k]["updated"][:10])).days if tk[k].get("updated") else 0}
-                       for b in out["blocked"] if b.get("blocked_by") for k in dict.fromkeys(re.findall(r"\b[A-Z]{2,8}-\d+\b", b["blocked_by"]["text"])) if k in tk and k != b["key"]]
+    out["blockers"] = blocking(out["blocked"], {x["key"]: x for x in records(session, "plane", "ticket")})
     return {**out, "plane": plane_base(), "gitea": f"{settings.gitea_public_url}/kpal", "chat_url": f"{settings.mattermost_public_url}/kpal",
             "synced_at": synced_at(session, "people", "plane", "gitea", "chat")}
 
@@ -136,18 +139,17 @@ def team_overview(team: str, session: Session = Depends(get_session)):
             inits.setdefault(i["key"], {**i, "why": []})
         attention += [{**a, "assignee": m["username"]} for a in w["attention"]]
         blocked += [{**b, "assignee": m["username"]} for b in w["blocked"]]
-        prs += [{**r, "author": m["username"]} for r in w["prs"] if r["state"] == "open"]
+        prs += [{**r, "author": m["username"]} for r in w["prs"] if tk.get(r.get("ticket") or "", {}).get("sprint") == (w["sprint"] or {}).get("key")]  # every PR on this sprint's tickets, open, merged or closed
     sp = views.current_sprint(records(session, "plane", "sprint"), today())
     tot = {k: sum(r[k] for r in rows) for k in ("total", "done", "blocked")}
     tot["qa_ready"] = sum(r["qa"] for r in rows)
     cat, runs = records(session, "qa", "test"), records(session, "qa", "run")
-    auto = {"all": person_automation({m["username"] for m in members}, cat, runs), **{m["username"]: person_automation(m["username"], cat, runs) for m in members}}
+    auto = {"all": person_automation({m["username"] for m in members}, cat, runs), **{m["username"]: person_automation({m["username"]}, cat, runs) for m in members}}
     ini_of = {x["key"]: x["initiative"] for x in views.dashboard(*args[:4], today(), {})["tickets"]}
-    for r in prs:  # what each PR belongs to, for the group-bys
-        t = tk.get(r.get("ticket") or "", {})
-        r["initiative"], r["team"] = ini_of.get(r.get("ticket")), t.get("team") or team
+    for r in prs + attention + blocked:  # what each belongs to, for the group-bys
+        r["initiative"], r["team"] = ini_of.get(r.get("ticket") or r.get("key")), tk.get(r.get("ticket") or r.get("key"), {}).get("team") or team
     return {"team": team, "lead": roles.get(team, {}).get("em"), "sprint": sp, "members": rows, "totals": tot, "initiatives": list(inits.values()),
-            "attention": attention, "blocked": blocked, "open_prs": sorted(prs, key=lambda r: r.get("updated") or "", reverse=True), "automation": auto,
+            "attention": attention, "blocked": blocked, "blocked_by": blocking(blocked, tk), "prs": sorted(prs, key=lambda r: r.get("updated") or "", reverse=True), "automation": auto,
             "initiative_names": {i["key"]: i.get("short") or i["text"] for i in args[1]},
             "plane": plane_base(), "gitea": f"{settings.gitea_public_url}/kpal", "synced_at": synced_at(session, "people", "plane", "gitea")}
 

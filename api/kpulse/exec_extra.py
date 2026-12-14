@@ -26,7 +26,9 @@ def person_automation(who: "str | set[str]", catalogue: list[dict], runs: list[d
     """The latest nightly run, narrowed to the tests a person owns (My Status) or to the tests of one initiative (its pop-up)."""
     last = max((r for r in runs if r.get("tests")), key=lambda r: r.get("started") or "", default=None)
     meta = {t["name"]: t for t in catalogue if not t.get("removed")}
-    mine = [{**meta[t["name"]], **t} for t in (last or {}).get("tests", []) if t["name"] in meta and (AREA_INITIATIVE.get(meta[t["name"]].get("initiative")) == initiative if initiative else meta[t["name"]].get("owner") in ({who} if isinstance(who, str) else who))]
+    mine = [{**meta[t["name"]], **t} for t in (last or {}).get("tests", []) if t["name"] in meta and (AREA_INITIATIVE.get(meta[t["name"]].get("initiative")) == initiative if initiative else (meta[t["name"]].get("owner") == who if isinstance(who, str) else meta[t["name"]].get("owner") in who or meta[t["name"]].get("automated_by") in who))]
+    if not isinstance(who, str):  # a team: each test counts for the member who owns it, or else the SDET who automated it
+        mine = [{**t, "owner": t["owner"] if t.get("owner") in who else t.get("automated_by")} for t in mine]
     ran = [t for t in mine if t["outcome"] != "not_run"]
     c = Counter(t["outcome"] for t in ran)
     return {"total": len(ran), "passed": c["passed"], "failed": c["failed"] + c["error"], "skipped": c["skipped"], "pass_pct": rate(c["passed"], len(ran)),

@@ -101,7 +101,7 @@ export default function MyStatus() {
           <h2 style={{ margin: 0, fontSize: 20 }}>{p.name}</h2><span className="k">{p.title} · {teamName(p.team)}{data.manager ? ` · reports to ${data.manager.name}` : ""}</span>
         </div>)}
 
-      {lead === p.username && team ? <TeamStatus team={team} name={name} plane={plane} onOpen={openItem} who={target} owner={p.username} first={first(p.name)} teams={teams.data ?? []} viewer={viewAs ?? me?.username ?? ""} />
+      {lead === p.username && team ? <TeamStatus team={team} name={name} plane={plane} onOpen={openItem} />
       : work.data ? <Widgets w={work.data} name={name} plane={plane} onOpen={openItem} who={target} owner={p.username} first={first(p.name)} teams={teams.data ?? []} viewer={viewAs ?? me?.username ?? ""} onChange={work.reload} /> : <Loading error={work.error} />}
 
             {item && <WorkModal key={item} item={item} onClose={closeItem} onOpen={openItem} />}
@@ -109,9 +109,9 @@ export default function MyStatus() {
   );
 }
 
-function Card({ title, n, sub, children, blank = false, span = false, footer }: { title: string; n?: number | string; sub?: string; children: React.ReactNode; blank?: boolean; span?: boolean; footer?: React.ReactNode }) {
+function Card({ title, n, sub, children, blank = false, span = false, footer, lit }: { lit?: boolean | null; title: string; n?: number | string; sub?: string; children: React.ReactNode; blank?: boolean; span?: boolean; footer?: React.ReactNode }) {
   return (
-    <section className={"card widget pcard" + (blank ? " blank" : "")} style={span ? { gridColumn: "1 / -1", height: "auto" } : undefined} aria-label={title}>
+    <section className={"card widget pcard" + (blank ? " blank" : "")} style={{ ...(span ? { gridColumn: "1 / -1", height: "auto" } : {}), transition: "opacity .15s, box-shadow .15s", opacity: lit === false ? 0.45 : 1, boxShadow: lit ? "0 0 0 3px #4F46E5" : undefined }} aria-label={title}>
       <div className="row" style={{ marginBottom: 6 }}><b>{title}</b>{n !== undefined && <span className="k">{n}</span>}{sub && <span className="k">· {sub}</span>}</div>
       <div className="wscroll">{children}</div>
       {footer && <div className="wfoot">{footer}</div>}
@@ -249,10 +249,10 @@ function Messages({ chat, url }: { chat: Chat; url: string }) {
 
 /** Things for this person to do. Anyone can add one, for this person or for a teammate or another team's manager; the person it is for,
  *  whoever added it, or an admin can tick or remove it. The add row sits at the bottom of the card. */
-function ActionCard({ who, owner, first, teams, viewer, persons, title = "Action items" }: { who: string; owner: string; first: string; teams: TeamRow[]; viewer: string; persons?: string[]; title?: string }) {
+function ActionCard({ who, owner, first, teams, viewer }: { who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
   const me = useMe();
   const { name, people } = usePeople();
-  const { data, reload } = useApi<Action[]>(persons ? `/api/actions?persons=${persons.join(",")}` : `/api/actions?person=${who}`);
+  const { data, reload } = useApi<Action[]>(`/api/actions?person=${who}`);
   const [text, setText] = useState("");
   const [target, setTarget] = useState(owner);
   const [err, setErr] = useState("");
@@ -273,7 +273,7 @@ function ActionCard({ who, owner, first, teams, viewer, persons, title = "Action
   const can = (a: Action) => !!me && (me.is_admin || me.username === a.person || me.username === a.created_by);
   const label = (u: string) => (u === viewer ? "Me" : name(u).split(" ")[0]);
   return (
-    <Card title={title} n={data ? `${open} open` : undefined} footer={<>
+    <Card title="Action items" n={data ? `${open} open` : undefined} footer={<>
       {err && <div className="error" role="alert" style={{ marginBottom: 6 }}>{err}</div>}
       {ok && <div className="k" role="status" style={{ marginBottom: 6, fontSize: 13 }}>{ok}</div>}
       <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
@@ -293,7 +293,7 @@ function ActionCard({ who, owner, first, teams, viewer, persons, title = "Action
             onChange={(e) => run(() => patch(`/api/actions/${a.id}`, { done: e.target.checked }))} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, textDecoration: a.done ? "line-through" : undefined, color: a.done ? "var(--muted)" : undefined }}>{a.text}</div>
-            <div className="k" style={{ fontSize: 13 }}>{persons && <>For {name(a.person).split(" ")[0]} · </>}Added by {name(a.created_by)} · {day(a.created_at)}</div>
+            <div className="k" style={{ fontSize: 13 }}>Added by {name(a.created_by)} · {day(a.created_at)}</div>
           </div>
           {can(a) && <button className="lnk2" aria-label={`Remove: ${a.text}`} onClick={() => run(() => del(`/api/actions/${a.id}`))}>×</button>}
         </div>))}
@@ -334,79 +334,110 @@ function UpdateForm({ team, onPosted, posted }: { team: string; onPosted: () => 
 
 type Over = { lead: string | null; sprint: { name: string } | null; totals: { total: number; done: number; blocked: number; qa_ready: number };
   members: { person: Person; total: number; done: number; blocked: number; qa: number; now: Tk | null }[]; initiatives: Init[]; initiative_names: Record<string, string>;
-  attention: (Tk & { reasons: string[]; assignee: string })[]; blocked: (Tk & { assignee: string; blocked_by: Blocker | null })[]; gitea: string;
-  open_prs: (PR & { author: string; initiative: string | null; team: string })[]; automation: Record<string, { total: number; pass_pct: number | null; groups: AutoGroups }> };
+  attention: (Tk & { reasons: string[]; assignee: string; initiative: string | null; team: string })[]; blocked: (Tk & { assignee: string; blocked_by: Blocker | null })[];
+  blocked_by: { key: string; title: string; assignee: string | null; status: string; age: number; blocks: string }[]; gitea: string;
+  prs: (PR & { author: string; initiative: string | null; team: string })[]; automation: Record<string, { total: number; pass_pct: number | null; groups: AutoGroups }> };
 type TeamExec = { bugs: { open: number; external: number }; ci: { green_pct: number | null; runs: number } };
 
 const tone = (n: number | null | undefined, good = 95, ok = 85) => (n == null ? undefined : n >= good ? "#2E7D5B" : n >= ok ? "#D9A400" : "#B42318");
+const PR_COLOR: Record<string, string> = { merged: "#2E7D5B", open: "#4F46E5", closed: "#9A9A9A" };
+const ST_COLOR: Record<string, string> = { todo: "#9A9A9A", in_progress: "#D9A400", in_review: "#4F46E5", in_qa: "#1E88A8", blocked: "#B42318" };
+type By = "author" | "team" | "initiative" | "state";
+const BY_OPTS: [By, string, string][] = [["author", "Assignee", "person"], ["team", "Team", "team"], ["initiative", "Initiative", "target"], ["state", "Status", "type"]];
 
-/** The manager's page: the whole team at once (sprint, blockers, idle work, PRs, quality), not one person's own work. Pick an engineer in the first tile to narrow it. */
-function TeamStatus({ team, name, plane, onOpen, who, owner, first, teams, viewer }: { team: string; name: (u?: string | null) => string; plane: string; onOpen: (item: string) => void; who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
+/** Rows grouped like the Automation widget: a title and group-by icons on top, then one row per group with a count and a bar split by `seg`. */
+function GroupBars<T>({ title, items, by, setBy, opts, keyOf, labelOf, seg, colors, segLabel }: { title: string; items: T[]; by: string; setBy: (b: any) => void; opts: [string, string, string][]; keyOf: (r: T, by: string) => string;
+  labelOf: (by: string, k: string) => string; seg: (r: T) => string; colors: Record<string, string>; segLabel: (k: string) => string }) {
+  const g = new Map<string, Map<string, number>>();
+  items.forEach((r) => { const k = keyOf(r, by), m = g.get(k) ?? new Map(); m.set(seg(r), (m.get(seg(r)) ?? 0) + 1); g.set(k, m); });
+  const rows = [...g].map(([k, m]) => ({ k, n: [...m.values()].reduce((a, b) => a + b, 0), m })).sort((a, b) => b.n - a.n), max = Math.max(1, ...rows.map((r) => r.n));
+  return (<>
+    <div className="row" style={{ marginBottom: 6, flexWrap: "nowrap" }}>
+      <span className="k" style={{ fontSize: 12, fontWeight: 600 }}>{title} by {opts.find(([k]) => k === by)![1].toLowerCase()}</span>
+      <span className="seg" role="group" aria-label={`Group ${title} by`}>{opts.map(([k, l, ic]) => <button key={k} aria-pressed={by === k} aria-label={l} title={l} onClick={() => setBy(k)}><Ic n={ic} /></button>)}</span>
+    </div>
+    {rows.map((r) => (
+      <div className="wrow" key={r.k} style={{ cursor: "default", height: 30 }} title={[...r.m].map(([s, n]) => `${n} ${segLabel(s)}`).join(", ")}>
+        <span className="wl rowmain" style={{ width: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{labelOf(by, r.k)}</span>
+        <b className="wn" style={{ width: 30 }}>{r.n}</b>
+        <span className="wbar" style={{ height: 10 }}><span className="wfill" style={{ width: `${(100 * r.n) / max}%` }}>
+          {[...r.m].map(([s, n]) => <span key={s} style={{ flex: n, background: colors[s] ?? "#9A9A9A" }} />)}</span></span>
+      </div>))}
+    <div className="wlegend"><span>Bars show:</span>{Object.keys(colors).filter((c) => items.some((r) => seg(r) === c)).map((c) => <span key={c}><i style={{ background: colors[c] }} />{segLabel(c)}</span>)}</div>
+  </>);
+}
+
+/** The manager's page: the whole team at once (sprint, blockers, idle work, PRs, quality), not one person's own work. Pick an engineer in the first tile to narrow it;
+ *  click a tile to light up the widgets it is made from. */
+function TeamStatus({ team, name, plane, onOpen }: { team: string; name: (u?: string | null) => string; plane: string; onOpen: (item: string) => void }) {
   const o = useApi<Over>(`/api/teams/${encodeURIComponent(team)}/overview`);
   const x = useApi<TeamExec>(`/api/exec?team=${encodeURIComponent(team)}`);
   const here = useLocation().pathname;
   const [sel, setSel] = useState("");
-  const [prBy, setPrBy] = useState<"author" | "initiative" | "team">("author");
+  const [tile, setTile] = useState<string | null>(null);
+  const [prBy, setPrBy] = useState<By>("author");
+  const [atBy, setAtBy] = useState<By>("author");
   if (!o.data) return <Loading error={o.error} />;
   const t = o.data, e = x.data;
   const one = <T extends object>(rows: T[], f: (r: T) => string) => (sel ? rows.filter((r) => f(r) === sel) : rows);
-  const blocked = one(t.blocked, (b) => b.assignee), attention = one(t.attention, (a) => a.assignee), prs = one(t.open_prs, (r) => r.author);
+  const blocked = one(t.blocked, (b) => b.assignee), attention = one(t.attention, (a) => a.assignee), prs = one(t.prs, (r) => r.author);
+  const blockedBy = sel ? t.blocked_by.filter((b) => blocked.some((x) => x.key === b.blocks)) : t.blocked_by;
   const members = sel ? t.members.filter((m) => m.person.username === sel) : t.members;
   const sum = (k: "total" | "done" | "qa") => members.reduce((n, m) => n + m[k], 0);
   const auto = t.automation[sel || "all"];
-  const tk = (k: Tk) => <><TicketKey k={k.key} plane={plane} arrow={false} /> {k.title}</>;
+  const tk = (k: { key: string; title: string }) => <><TicketKey k={k.key} plane={plane} arrow={false} /> {k.title}</>;
   const f1 = (u: string) => name(u).split(" ")[0];
-  const tile = (k: string, v: React.ReactNode, sub: React.ReactNode, color?: string) => (
-    <div className="card tile" key={k}><div className="k">{k}</div><div className="v" style={{ color }}>{v}</div><div className="k" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div></div>);
-  const groups = new Map<string, typeof prs>();
-  prs.forEach((r) => { const g = prBy === "author" ? r.author : prBy === "initiative" ? r.initiative ?? "none" : r.team; groups.set(g, [...(groups.get(g) ?? []), r]); });
-  const gname = (g: string) => (prBy === "author" ? name(g) : prBy === "initiative" ? t.initiative_names[g] ?? "No initiative" : teamName(g));
+  const BELONGS: Record<string, string[]> = { eng: ["Workload"], qa: ["Workload", "Needs attention"], blocked: ["Blocked by"], prs: ["Open PRs"], tests: ["Automation"], ci: ["Open PRs"] };
+  const lit = (w: string) => (tile ? BELONGS[tile].includes(w) : null);
+  const tileEl = (id: string | null, k: string, v: React.ReactNode, sub: React.ReactNode, color?: string) => (
+    <div className={"card tile" + (id ? " tilebtn" : "")} key={k} role={id ? "button" : undefined} tabIndex={id ? 0 : undefined} aria-pressed={id ? tile === id : undefined} title={id ? "Click to highlight its widgets" : undefined}
+      onClick={id ? () => setTile(tile === id ? null : id) : undefined} onKeyDown={id ? (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) setTile(tile === id ? null : id); } : undefined}
+      style={{ boxShadow: tile && tile === id ? "0 0 0 3px #4F46E5" : undefined }}>
+      <div className="k">{k}</div><div className="v" style={{ color }}>{v}</div><div className="k" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div></div>);
+  const keyOf = (r: { author?: string; assignee?: string; team: string; initiative: string | null; state?: string; status?: string }, by: string) =>
+    by === "author" ? (r.author ?? r.assignee)! : by === "team" ? r.team : by === "initiative" ? r.initiative ?? "none" : (r.state ?? r.status)!;
+  const labelOf = (by: string, k: string) => (by === "author" ? name(k) : by === "team" ? teamName(k) : by === "initiative" ? t.initiative_names[k] ?? "No initiative" : statusLabel(k));
   return (
     <>
       <div className="itiles" aria-label="Team summary" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
-        {tile("Engineers", sel ? 1 : t.members.length,
-          <select aria-label="Filter by engineer" value={sel} onChange={(ev) => setSel(ev.target.value)} style={{ maxWidth: "100%", padding: "2px 4px", fontSize: 13 }}>
+        {tileEl("eng", "Engineers", sel ? 1 : t.members.length,
+          <select aria-label="Filter by engineer" value={sel} onClick={(ev) => ev.stopPropagation()} onChange={(ev) => setSel(ev.target.value)} style={{ maxWidth: "100%", padding: "2px 4px", fontSize: 13 }}>
             <option value="">All engineers</option>{t.members.map((m) => <option key={m.person.username} value={m.person.username}>{m.person.name}</option>)}</select>)}
-        {tile("QA ready", sum("qa"), "waiting for testing")}
-        {tile("Blocked", blocked.length, `of ${sum("total")} sprint tickets`, blocked.length ? "#B42318" : undefined)}
-        {tile("Open PRs", prs.length, `${prs.filter((r) => !r.reviewers.length).length} without a reviewer`)}
-        {tile("Open bugs", e?.bugs.open ?? "…", e ? `${e.bugs.external} from customers · team` : "")}
-        {tile("Tests passing", auto?.pass_pct == null ? "—" : `${auto.pass_pct}%`, `${auto?.total ?? 0} tests`, tone(auto?.pass_pct))}
-        {tile("CI green", e?.ci.green_pct == null ? "—" : `${e.ci.green_pct}%`, e ? `${e.ci.runs} runs · team` : "", tone(e?.ci.green_pct))}
+        {tileEl("qa", "QA ready", sum("qa"), "waiting for testing")}
+        {tileEl("blocked", "Blocked", blocked.length, `of ${sum("total")} sprint tickets`, blocked.length ? "#B42318" : undefined)}
+        {tileEl("prs", "Open PRs", prs.filter((r) => r.state === "open").length, `of ${prs.length} in the sprint`)}
+        {tileEl(null, "Open bugs", e?.bugs.open ?? "…", e ? `${e.bugs.external} from customers · team` : "")}
+        {tileEl("tests", "Tests passing", auto?.pass_pct == null ? "—" : `${auto.pass_pct}%`, `${auto?.total ?? 0} tests`, tone(auto?.pass_pct))}
+        {tileEl("ci", "CI green", e?.ci.green_pct == null ? "—" : `${e.ci.green_pct}%`, e ? `${e.ci.runs} runs · team` : "", tone(e?.ci.green_pct))}
       </div>
       <div className="widgets three" style={{ marginTop: 14 }}>
-        <Card title="Initiatives" n={t.initiatives.length}>
+        <Card title="Initiatives" n={t.initiatives.length} lit={lit("Initiatives")}>
           {t.initiatives.length === 0 ? <Empty>No open initiatives.</Empty> : t.initiatives.map((i) => (
             <Row key={i.key} left={<GoLink className="lnk" style={{ fontSize: 14 }} title={i.text} href={itemHref(here, `initiative/${i.key}`)} onGo={() => onOpen(`initiative/${i.key}`)}>{i.short}</GoLink>}
               sub={`Theme-${i.theme_no ?? "?"}`} right={i.status ? <Pill s={i.status} /> : <span className="pill idle">Planned</span>} />))}
         </Card>
-        <Card title="Blocked" n={blocked.length}>
-          {blocked.length === 0 ? <Empty>Nothing is blocked.</Empty> : blocked.map((b) => (
-            <Row key={b.key} left={tk(b)} sub={b.blocked_by?.text} right={<span className="k" style={{ fontSize: 12 }}>{f1(b.assignee)}</span>} />))}
+        <Card title="Blocked by" n={blockedBy.length} lit={lit("Blocked by")}>
+          {blockedBy.length === 0 ? <Empty>Nothing is blocking the team.</Empty> : blockedBy.map((b) => (
+            <Row key={b.key + b.blocks} left={tk(b)} sub={`blocks ${b.blocks}`} right={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="k" style={{ fontSize: 12 }}>{b.assignee ? f1(b.assignee) : "Unassigned"} · {b.age}d</span><Pill s={b.status} /></span>} />))}
         </Card>
-        <Card title="Needs attention" n={attention.length}>
-          {attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : attention.map((a) => (
-            <Row key={a.key} left={tk(a)} right={<span className="k" style={{ fontSize: 12 }}>{f1(a.assignee)} · {a.reasons[0].replace(/^No update for (\d+) days/, "$1 days idle")}</span>} />))}
+        <Card title="Needs attention" n={attention.length} lit={lit("Needs attention")}>
+          {attention.length === 0 ? <Empty>Nothing needs attention.</Empty> :
+            <GroupBars title="Tickets" items={attention} by={atBy} setBy={setAtBy} opts={BY_OPTS} keyOf={keyOf} labelOf={labelOf} seg={(r) => r.status} colors={ST_COLOR} segLabel={statusLabel} />}
         </Card>
-        <Card title="Workload" n={members.length} sub="sprint tickets">
+        <Card title="Workload" n={members.length} sub="sprint tickets" lit={lit("Workload")}>
           {members.map((m) => (
             <Row key={m.person.username} left={<b>{f1(m.person.name)}</b>} sub={`${m.done}/${m.total} done${m.blocked ? ` · ${m.blocked} blocked` : ""}`}
               right={<span className="wbar" style={{ width: 80 }}><span className="wfill" style={{ width: "100%" }}>
                 {m.done > 0 && <span style={{ flex: m.done, background: "#2E7D5B" }} />}{m.blocked > 0 && <span style={{ flex: m.blocked, background: "#B42318" }} />}{m.total - m.done - m.blocked > 0 && <span style={{ flex: m.total - m.done - m.blocked, background: "#D9A400" }} />}
               </span></span>} />))}
         </Card>
-        <Card title="Open PRs" n={prs.length} footer={<div className="row"><span className="k" style={{ fontSize: 12, fontWeight: 600 }}>Group by</span>
-          <span className="seg" role="group" aria-label="Group PRs by">{([["author", "Assignee", "person"], ["initiative", "Initiative", "target"], ["team", "Team", "team"]] as const).map(([k, l, ic]) => (
-            <button key={k} aria-pressed={prBy === k} aria-label={l} title={l} onClick={() => setPrBy(k)}><Ic n={ic} /></button>))}</span></div>}>
-          {prs.length === 0 ? <Empty>No open pull requests.</Empty> : [...groups].map(([g, rs]) => (
-            <div key={g}><div className="k" style={{ fontSize: 12, fontWeight: 600, marginTop: 4 }}>{gname(g)} · {rs.length}</div>
-              {rs.map((r) => <Row key={`${r.repo}#${r.number}`} left={<><a href={`${t.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>#{r.number}</b></a> {r.title}</>}
-                sub={r.reviewers.length ? `reviewer ${r.reviewers.map(f1).join(", ")}` : "no reviewer yet"} right={ciMark(r.ci)} />)}</div>))}
+        <Card title="Open PRs" n={prs.length} sub="all in the sprint" lit={lit("Open PRs")}>
+          {prs.length === 0 ? <Empty>No pull requests in this sprint.</Empty> :
+            <GroupBars title="PRs" items={prs} by={prBy} setBy={setPrBy} opts={BY_OPTS} keyOf={keyOf} labelOf={labelOf} seg={(r) => r.state} colors={PR_COLOR} segLabel={(k) => k[0].toUpperCase() + k.slice(1)} />}
         </Card>
-        <Card title="Automation" n={auto ? `${auto.total} tests` : undefined} sub="latest run">
+        <Card title="Automation" n={auto ? `${auto.total} tests` : undefined} sub="latest run" lit={lit("Automation")}>
           {auto && <ResultsPanel key={sel} groups={auto.groups} initial="owner" fit />}
         </Card>
-        <ActionCard key={`${who}:${owner}:${sel}`} title="Team action items" who={who} owner={owner} first={first} teams={teams} viewer={viewer} persons={sel ? [sel] : t.members.map((m) => m.person.username)} />
       </div>
     </>
   );

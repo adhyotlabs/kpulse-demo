@@ -239,5 +239,42 @@ for tk, text, by, d in [("CORE-134", "CORE-52: waiting on the org default scan w
                         ("CORE-52", "Decision needed from Product on the default window (7 or 14 days)", "pooja-bhattacharya", 4)]:
     con.execute("insert into blockers(ticket, text, by, at) values (?,?,?,?)", (tk, text, by, datetime(2026, 12, 7 - d, 11, 0).strftime("%Y-%m-%d %H:%M:%S.000000")))
 
+# The Quality team (anil-kamath manages them) is the one the demo shows: a full sprint 16 board, PRs in qa-automation in every state, blockers, action items
+con.execute("delete from records where source='plane' and key between 'QA-40' and 'QA-59'")
+con.execute("delete from records where source='gitea' and kind='pr' and key like 'qa-automation#4%'")
+QT = [("QA-40", "1.4.1 release sign-off", "Task", "in_progress", "qa-14", "high", "anil-kamath", "2026-12-07T09:10:00"),
+      ("QA-41", "Quarterly test-automation report", "Task", "todo", "qa-14", "low", "anil-kamath", "2026-11-12T10:00:00"),
+      ("QA-42", "Kestrel: regression test for duplicate assets", "Task", "in_progress", "core-assets", "urgent", "amit-shukla", "2026-12-06T17:30:00"),
+      ("QA-43", "staging-check: fix the flaky login smoke test", "Bug", "blocked", "qa-14", "high", "amit-shukla", "2026-12-03T12:00:00"),
+      ("QA-44", "Automate CSV import edge cases (non-ASCII names)", "Task", "in_progress", "qa-14", "medium", "bhavna-joshi", "2026-12-07T08:40:00"),
+      ("QA-45", "Staging: nightly test-data refresh job", "Task", "in_review", "qa-14", "high", "bhavna-joshi", "2026-12-06T16:00:00"),
+      ("QA-46", "Tests: assets api: duplicate rows are merged", "Task", "done", "core-assets", "medium", "bhavna-joshi", "2026-12-04T15:30:00"),
+      ("QA-47", "Scan results API: contract tests", "Task", "in_qa", "qa-14", "medium", "girish-nambiar", "2026-12-07T09:00:00"),
+      ("QA-48", "Smoke: health checks for scan-worker", "Task", "todo", "qa-14", "medium", "girish-nambiar", "2026-11-20T11:00:00"),
+      ("QA-49", "Tests: findings api: csv export columns", "Task", "done", "qa-14", "low", "girish-nambiar", "2026-12-02T14:00:00"),
+      ("QA-50", "UI: asset list sort regression tests", "Task", "in_progress", "core-assets", "medium", "karthik-pillai", "2026-12-05T13:20:00"),
+      ("QA-51", "e2e: sign in with SSO", "Task", "todo", "qa-14", "medium", "karthik-pillai", "2026-11-05T09:30:00"),
+      ("QA-52", "AI evals: priority-scoring baseline", "Task", "in_review", "qa-14", "medium", "keerthi-venkataraman", "2026-12-06T11:45:00"),
+      ("QA-53", "Test plan for the Kestrel fix", "Task", "done", "core-assets", "high", "keerthi-venkataraman", "2026-12-03T16:10:00"),
+      ("QA-54", "staging-check failed 7 times this week", "Bug", "blocked", "qa-14", "high", "keerthi-venkataraman", "2026-12-04T10:30:00")]
+for key, title, typ, status, epic, prio, who, upd in QT:
+    put("plane", "ticket", key, {"key": key, "team": "QA", "title": title, "status": status, "assignee": who, "sprint": "S16", "epic": epic, "release": "1.4.1", "priority": prio,
+        "updated": upd, "labels": ["bug"] if typ == "Bug" else ["chore"], "type": typ, "in_plane": None, "created": "2026-11-30T09:00:00", "estimate": 2, "demo_seed": 1})
+for n, tk, who, state, ci, upd, rv in [(40, "QA-42", "amit-shukla", "open", "success", "2026-12-07T09:30:00Z", ["girish-nambiar"]), (41, "QA-43", "amit-shukla", "open", "failure", "2026-12-03T12:20:00Z", ["bhavna-joshi"]),
+        (42, "QA-44", "bhavna-joshi", "open", "pending", "2026-12-07T08:50:00Z", ["amit-shukla"]), (43, "QA-45", "bhavna-joshi", "open", "success", "2026-12-06T16:10:00Z", []),
+        (44, "QA-46", "bhavna-joshi", "merged", "success", "2026-12-04T15:40:00Z", ["amit-shukla"]), (45, "QA-47", "girish-nambiar", "open", "success", "2026-12-07T09:05:00Z", ["karthik-pillai"]),
+        (46, "QA-49", "girish-nambiar", "merged", "success", "2026-12-02T14:10:00Z", ["bhavna-joshi"]), (47, "QA-50", "karthik-pillai", "open", "failure", "2026-12-05T13:30:00Z", ["keerthi-venkataraman"]),
+        (48, "QA-52", "keerthi-venkataraman", "open", "success", "2026-12-06T11:50:00Z", ["amit-shukla"]), (49, "QA-53", "keerthi-venkataraman", "merged", "success", "2026-12-03T16:20:00Z", ["amit-shukla"]),
+        (50, "QA-51", "karthik-pillai", "closed", None, "2026-11-30T10:00:00Z", ["girish-nambiar"]), (51, "QA-48", "girish-nambiar", "closed", "failure", "2026-12-01T10:00:00Z", ["karthik-pillai"])]:
+    title = next(t[1] for t in QT if t[0] == tk)
+    put("gitea", "pr", f"qa-automation#{n}", {"repo": "qa-automation", "number": n, "title": f"{tk}: {title}", "state": state, "author": who, "reviewers": rv, "ticket": tk, "ci": ci, "updated": upd})
+for tk, text, by, d in [("QA-43", "CORE-134: the login smoke test uses the staging import fixture, which breaks until the import fix lands", "amit-shukla", 3),
+                        ("QA-54", "QA-45: the staging test-data refresh job has to land first, the failures are stale data", "anil-kamath", 3)]:
+    con.execute("insert into blockers(ticket, text, by, at) values (?,?,?,?)", (tk, text, by, datetime(2026, 12, 7 - d, 11, 0).strftime("%Y-%m-%d %H:%M:%S.000000")))
+for who, text, by, done, d in [("anil-kamath", "Sign off 1.4.1 with Anand once the staging checks are green", "suresh-raghavan", 0, 2), ("anil-kamath", "Share the test-automation numbers in Thursday's review", "suresh-raghavan", 0, 3),
+                               ("amit-shukla", "Get the login smoke test off the import fixture (QA-43)", "anil-kamath", 0, 3), ("bhavna-joshi", "Finish the test-data refresh job so staging-check goes green", "anil-kamath", 0, 2)]:
+    at = datetime(2026, 12, 7 - d, 10, 0).strftime("%Y-%m-%d %H:%M:%S.000000")
+    con.execute("insert into action_items(person, text, created_by, done, created_at, done_at) values (?,?,?,?,?,?)", (who, text, by, done, at, at if done else None))
+
 con.commit()
 print(con.execute("select source, kind, count(*) from records group by 1,2").fetchall())
