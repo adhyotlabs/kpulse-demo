@@ -1,5 +1,6 @@
 """One endpoint per page; each calls one function in views.py."""
 import re
+from collections import Counter
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -112,6 +113,35 @@ def team(team: str, session: Session = Depends(get_session)):
     if out is None:
         raise HTTPException(404, f"no team called {team}")
     return {**out, "synced_at": synced_at(session, "people", "plane")}
+
+@router.get("/teams/{team}/overview")
+def team_overview(team: str, session: Session = Depends(get_session)):
+    """What a manager sees in My Status: the whole team's sprint, blockers, idle work, PRs and initiatives, rolled up from each member's own view."""
+    people = records(session, "people", "person")
+    members = sorted((p for p in people if p.get("team") == team), key=lambda p: p["name"])
+    if not members:
+        raise HTTPException(404, f"no team called {team}")
+    roles = next(iter(records(session, "planning", "team_roles")), {})
+    args = (records(session, "planning", "quarter"), records(session, "planning", "initiative"), records(session, "plane", "epic"), records(session, "plane", "ticket"),
+            records(session, "gitea", "pr"), people, roles, records(session, "plane", "sprint"), today(), plan_links(session))
+    tk = {x["key"]: x for x in records(session, "plane", "ticket")}
+    blk = blockers_of(session)
+    rows, inits, attention, blocked, prs = [], {}, [], [], []
+    for m in members:
+        w = views.person_work(m["username"], *args, None, blk)
+        st = Counter(t["status"] for t in w["sprint_tickets"])
+        rows.append({"person": m, "total": len(w["sprint_tickets"]), "done": st["done"], "blocked": st["blocked"], "ci": w["ci"]["pass_pct"],
+                     "now": next((t for t in w["sprint_tickets"] if t["status"] != "done"), None)})
+        for i in w["initiatives"]:
+            inits.setdefault(i["key"], {**i, "why": []})
+        attention += [{**a, "assignee": m["username"]} for a in w["attention"]]
+        blocked += [{**b, "assignee": m["username"]} for b in w["blocked"]]
+        prs += [{**r, "author": m["username"]} for r in w["prs"] if r["state"] == "open"]
+    sp = views.current_sprint(records(session, "plane", "sprint"), today())
+    tot = {k: sum(r[k] for r in rows) for k in ("total", "done", "blocked")}
+    return {"team": team, "lead": roles.get(team, {}).get("em"), "sprint": sp, "members": rows, "totals": tot, "initiatives": list(inits.values()),
+            "attention": attention, "blocked": blocked, "open_prs": sorted(prs, key=lambda r: r.get("updated") or "", reverse=True),
+            "plane": plane_base(), "gitea": f"{settings.gitea_public_url}/kpal", "synced_at": synced_at(session, "people", "plane", "gitea")}
 
 @router.get("/work/{kind}/{key}")
 def work(kind: str, key: str, session: Session = Depends(get_session)):

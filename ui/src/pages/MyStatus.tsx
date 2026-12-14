@@ -100,7 +100,8 @@ export default function MyStatus() {
           <h2 style={{ margin: 0, fontSize: 20 }}>{p.name}</h2><span className="k">{p.title} · {teamName(p.team)}{data.manager ? ` · reports to ${data.manager.name}` : ""}</span>
         </div>)}
 
-      {work.data ? <Widgets w={work.data} name={name} plane={plane} onOpen={openItem} who={target} owner={p.username} first={first(p.name)} teams={teams.data ?? []} viewer={viewAs ?? me?.username ?? ""} onChange={work.reload} /> : <Loading error={work.error} />}
+      {lead === p.username && team ? <TeamStatus team={team} name={name} plane={plane} onOpen={openItem} who={target} owner={p.username} first={first(p.name)} teams={teams.data ?? []} viewer={viewAs ?? me?.username ?? ""} />
+      : work.data ? <Widgets w={work.data} name={name} plane={plane} onOpen={openItem} who={target} owner={p.username} first={first(p.name)} teams={teams.data ?? []} viewer={viewAs ?? me?.username ?? ""} onChange={work.reload} /> : <Loading error={work.error} />}
 
             {item && <WorkModal key={item} item={item} onClose={closeItem} onOpen={openItem} />}
     </Page>
@@ -109,7 +110,7 @@ export default function MyStatus() {
 
 function Card({ title, n, sub, children, blank = false, span = false, footer }: { title: string; n?: number | string; sub?: string; children: React.ReactNode; blank?: boolean; span?: boolean; footer?: React.ReactNode }) {
   return (
-    <section className={"card widget pcard" + (blank ? " blank" : "")} style={span ? { gridColumn: "1 / -1" } : undefined} aria-label={title}>
+    <section className={"card widget pcard" + (blank ? " blank" : "")} style={span ? { gridColumn: "1 / -1", height: "auto" } : undefined} aria-label={title}>
       <div className="row" style={{ marginBottom: 6 }}><b>{title}</b>{n !== undefined && <span className="k">{n}</span>}{sub && <span className="k">· {sub}</span>}</div>
       <div className="wscroll">{children}</div>
       {footer && <div className="wfoot">{footer}</div>}
@@ -329,3 +330,70 @@ function UpdateForm({ team, onPosted, posted }: { team: string; onPosted: () => 
     </section>
   );
 }
+
+type Over = { lead: string | null; sprint: { name: string } | null; totals: { total: number; done: number; blocked: number };
+  members: { person: Person; total: number; done: number; blocked: number; ci: number | null; now: Tk | null }[]; initiatives: Init[];
+  attention: (Tk & { reasons: string[]; assignee: string })[]; blocked: (Tk & { assignee: string; blocked_by: Blocker | null })[]; open_prs: (PR & { author: string })[]; gitea: string };
+type TeamExec = { health: { score: number }; bugs: { open: number; external: number }; ci: { green_pct: number | null; runs: number }; automation: { tests: number; pass_pct: number | null; groups: AutoGroups } };
+
+const Stat = ({ k, v, sub, color }: { k: string; v: React.ReactNode; sub?: string; color?: string }) => (
+  <div style={{ flex: "1 1 120px", minWidth: 0 }}><div className="k" style={{ fontSize: 12 }}>{k}</div><div className="v" style={{ fontSize: 28, color }}>{v}</div>{sub && <div className="k" style={{ fontSize: 12 }}>{sub}</div>}</div>);
+
+/** The manager's page: the whole team at once (sprint, blockers, idle work, PRs, quality), not one person's own work. */
+function TeamStatus({ team, name, plane, onOpen, who, owner, first, teams, viewer }: { team: string; name: (u?: string | null) => string; plane: string; onOpen: (item: string) => void; who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
+  const o = useApi<Over>(`/api/teams/${encodeURIComponent(team)}/overview`);
+  const x = useApi<TeamExec>(`/api/exec?team=${encodeURIComponent(team)}`);
+  const here = useLocation().pathname;
+  if (!o.data) return <Loading error={o.error} />;
+  const t = o.data, tot = t.totals, e = x.data;
+  const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
+  const tk = (k: Tk) => <><TicketKey k={k.key} plane={plane} arrow={false} /> {k.title}</>;
+  const who1 = (u: string) => first_(name(u));
+  return (
+    <div className="widgets three">
+      <Card title={`${teamName(team)} team`} sub={t.sprint?.name} span>
+        <div className="row" style={{ gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
+          <Stat k="Sprint done" v={`${pct(tot.done, tot.total)}%`} sub={`${tot.done} of ${tot.total} tickets`} />
+          <Stat k="Blocked" v={tot.blocked} sub="tickets" color={tot.blocked ? "#B42318" : undefined} />
+          <Stat k="Idle work" v={t.attention.length} sub="no recent update" color={t.attention.length ? "#D9A400" : undefined} />
+          <Stat k="Open PRs" v={t.open_prs.length} sub={`${t.open_prs.filter((r) => !r.reviewers.length).length} without a reviewer`} />
+          <Stat k="Open bugs" v={e?.bugs.open ?? "…"} sub={e ? `${e.bugs.external} from customers` : undefined} />
+          <Stat k="CI green" v={e?.ci.green_pct == null ? "—" : `${e.ci.green_pct}%`} sub={e ? `${e.ci.runs} runs` : undefined} />
+          <Stat k="Tests passing" v={e?.automation.pass_pct == null ? "—" : `${e?.automation.pass_pct}%`} sub={e ? `${e.automation.tests} tests` : undefined} />
+        </div>
+      </Card>
+      <Card title="Workload" n={t.members.length} sub="sprint tickets by person" span>
+        {t.members.map((m) => (
+          <Row key={m.person.username} left={<b>{m.person.name}</b>} sub={m.now ? tk(m.now) : "Nothing in this sprint"}
+            right={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <span className="k" style={{ fontSize: 12 }}>{m.done}/{m.total} done{m.blocked ? ` · ${m.blocked} blocked` : ""}</span>
+              <span className="wbar" style={{ width: 90 }}><span className="wfill" style={{ width: "100%" }}>
+                {m.done > 0 && <span style={{ flex: m.done, background: "#2E7D5B" }} />}{m.blocked > 0 && <span style={{ flex: m.blocked, background: "#B42318" }} />}{m.total - m.done - m.blocked > 0 && <span style={{ flex: m.total - m.done - m.blocked, background: "#D9A400" }} />}
+              </span></span></span>} />))}
+      </Card>
+      <Card title="Initiatives" n={t.initiatives.length}>
+        {t.initiatives.length === 0 ? <Empty>No open initiatives.</Empty> : t.initiatives.map((i) => (
+          <Row key={i.key} left={<GoLink className="lnk" style={{ fontSize: 14 }} title={i.text} href={itemHref(here, `initiative/${i.key}`)} onGo={() => onOpen(`initiative/${i.key}`)}>{i.short}</GoLink>}
+            sub={`Theme-${i.theme_no ?? "?"}`} right={i.status ? <Pill s={i.status} /> : <span className="pill idle">Planned</span>} />))}
+      </Card>
+      <Card title="Blocked" n={t.blocked.length}>
+        {t.blocked.length === 0 ? <Empty>Nothing is blocked on this team.</Empty> : t.blocked.map((b) => (
+          <Row key={b.key} left={tk(b)} sub={b.blocked_by?.text} right={<span className="k" style={{ fontSize: 12 }}>{who1(b.assignee)}</span>} />))}
+      </Card>
+      <Card title="Needs attention" n={t.attention.length}>
+        {t.attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : t.attention.slice(0, 6).map((a) => (
+          <Row key={a.key} left={tk(a)} right={<span className="k" style={{ fontSize: 12 }}>{who1(a.assignee)} · {a.reasons[0].replace(/^No update for (\d+) days/, "$1 days idle")}</span>} />))}
+      </Card>
+      <Card title="Open PRs" n={t.open_prs.length}>
+        {t.open_prs.length === 0 ? <Empty>No open pull requests.</Empty> : t.open_prs.slice(0, 5).map((r) => (
+          <Row key={`${r.repo}#${r.number}`} left={<><a href={`${t.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a> {r.title}</>}
+            sub={`${who1(r.author)} · ${r.reviewers.length ? `reviewer ${r.reviewers.map(who1).join(", ")}` : "no reviewer yet"}`} right={ciMark(r.ci)} />))}
+      </Card>
+      <Card title="Automation" n={e ? `${e.automation.tests} tests` : undefined} sub="team, latest run">
+        {e ? <ResultsPanel groups={e.automation.groups} initial="type" fit /> : <Loading error={x.error} />}
+      </Card>
+      <ActionCard key={`${who}:${owner}`} who={who} owner={owner} first={first} teams={teams} viewer={viewer} />
+    </div>
+  );
+}
+const first_ = (n: string) => n.split(" ")[0];
