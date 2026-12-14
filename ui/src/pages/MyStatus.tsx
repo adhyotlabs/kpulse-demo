@@ -1,6 +1,6 @@
 import { ResultsPanel, type AutoGroups } from "../ExecAutomation";
 import { Glyph, TYPE_LABEL, WithGlyph } from "../Glyphs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { GoLink, itemHref } from "../links";
 import { del, get, patch, post, put } from "../api";
@@ -333,7 +333,7 @@ function UpdateForm({ team, onPosted, posted }: { team: string; onPosted: () => 
 }
 
 type Over = { lead: string | null; sprint: { name: string } | null; totals: { total: number; done: number; blocked: number; qa_ready: number };
-  members: { person: Person; total: number; done: number; blocked: number; qa: number; now: Tk | null }[]; initiatives: Init[]; initiative_names: Record<string, string>;
+  members: { person: Person; total: number; done: number; blocked: number; qa: number; qa_tickets: Li[]; tickets: Li[]; now: Tk | null }[]; initiatives: Init[]; initiative_names: Record<string, string>;
   attention: (Tk & { reasons: string[]; assignee: string; initiative: string | null; team: string })[]; blocked: (Tk & { assignee: string; blocked_by: Blocker | null })[];
   blocked_by: { key: string; title: string; assignee: string | null; status: string; age: number; blocks: string }[]; gitea: string;
   prs: (PR & { author: string; initiative: string | null; team: string })[]; automation: Record<string, { total: number; pass_pct: number | null; groups: AutoGroups }> };
@@ -342,11 +342,39 @@ type TeamExec = { bugs: { open: number; external: number }; ci: { green_pct: num
 const tone = (n: number | null | undefined, good = 95, ok = 85) => (n == null ? undefined : n >= good ? "#2E7D5B" : n >= ok ? "#D9A400" : "#B42318");
 const PR_COLOR: Record<string, string> = { merged: "#2E7D5B", open: "#4F46E5", closed: "#9A9A9A" };
 const ST_COLOR: Record<string, string> = { todo: "#9A9A9A", in_progress: "#D9A400", in_review: "#4F46E5", in_qa: "#1E88A8", blocked: "#B42318" };
+type Li = { key: string; title: string; status: string; assignee?: string };
 type By = "author" | "team" | "initiative" | "state";
 const BY_OPTS: [By, string, string][] = [["author", "Assignee", "person"], ["team", "Team", "team"], ["initiative", "Initiative", "target"], ["state", "Status", "type"]];
 
+type Segs = { n: number; color: string; label: string }[];
+/** One row of a bar widget: a name, a count (click it for the tickets behind it) and a bar split into segments. */
+function BarRow({ label, n, max, segs, onOpen }: { label: string; n: number; max: number; segs: Segs; onOpen: () => void }) {
+  return (
+    <div className="wrow" style={{ cursor: "default", height: 30 }} title={segs.map((g) => `${g.n} ${g.label}`).join(", ")}>
+      <span className="wl rowmain" style={{ width: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+      <button className="wn lnk2" style={{ width: 30, fontWeight: 700, textAlign: "left" }} title="Click to see which ones" onClick={onOpen}>{n}</button>
+      <span className="wbar" style={{ height: 10 }}><span className="wfill" style={{ width: `${(100 * n) / max}%` }}>{segs.filter((g) => g.n > 0).map((g) => <span key={g.label} style={{ flex: g.n, background: g.color }} />)}</span></span>
+    </div>);
+}
+
+/** The tickets or PRs behind a number. */
+function ListModal({ title, rows, onClose, plane, gitea }: { title: string; rows: (Li | (PR & { author: string }))[]; onClose: () => void; plane: string; gitea: string }) {
+  const { name } = usePeople();
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
+  return (
+    <div className="mback" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ flexBasis: 640, minHeight: 0 }}>
+        <div className="mhead"><div style={{ flex: 1 }}><h2 style={{ margin: 0 }}>{title}</h2><div className="k">{rows.length} {rows.length === 1 ? "item" : "items"}</div></div><button className="btn" onClick={onClose} aria-label="Close">✕</button></div>
+        <div className="mbody">{rows.length === 0 ? <Empty>Nothing here.</Empty> : rows.map((r) => "repo" in r
+          ? <Row key={`${r.repo}#${r.number}`} left={<><a href={`${gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a> {r.title}</>} sub={name(r.author)}
+              right={<span style={{ display: "inline-flex", gap: 8 }}><span className={`pill sm ${r.state === "open" ? "prog" : r.state === "merged" ? "done" : "idle"}`}>{r.state[0].toUpperCase() + r.state.slice(1)}</span>{ciMark(r.ci)}</span>} />
+          : <Row key={r.key} left={<><TicketKey k={r.key} plane={plane} arrow={false} /> {r.title}</>} sub={r.assignee ? name(r.assignee) : undefined} right={<Pill s={r.status} />} />)}</div>
+      </div>
+    </div>);
+}
+
 /** Rows grouped like the Automation widget: a title and group-by icons on top, then one row per group with a count and a bar split by `seg`. */
-function GroupBars<T>({ title, items, by, setBy, opts, keyOf, labelOf, seg, colors, segLabel }: { title: string; items: T[]; by: string; setBy: (b: any) => void; opts: [string, string, string][]; keyOf: (r: T, by: string) => string;
+function GroupBars<T>({ title, items, by, setBy, opts, keyOf, labelOf, seg, colors, segLabel, onOpen }: { onOpen: (title: string, rows: T[]) => void; title: string; items: T[]; by: string; setBy: (b: any) => void; opts: [string, string, string][]; keyOf: (r: T, by: string) => string;
   labelOf: (by: string, k: string) => string; seg: (r: T) => string; colors: Record<string, string>; segLabel: (k: string) => string }) {
   const g = new Map<string, Map<string, number>>();
   items.forEach((r) => { const k = keyOf(r, by), m = g.get(k) ?? new Map(); m.set(seg(r), (m.get(seg(r)) ?? 0) + 1); g.set(k, m); });
@@ -356,13 +384,7 @@ function GroupBars<T>({ title, items, by, setBy, opts, keyOf, labelOf, seg, colo
       <span className="k" style={{ fontSize: 12, fontWeight: 600 }}>{title} by {opts.find(([k]) => k === by)![1].toLowerCase()}</span>
       <span className="seg" role="group" aria-label={`Group ${title} by`}>{opts.map(([k, l, ic]) => <button key={k} aria-pressed={by === k} aria-label={l} title={l} onClick={() => setBy(k)}><Ic n={ic} /></button>)}</span>
     </div>
-    {rows.map((r) => (
-      <div className="wrow" key={r.k} style={{ cursor: "default", height: 30 }} title={[...r.m].map(([s, n]) => `${n} ${segLabel(s)}`).join(", ")}>
-        <span className="wl rowmain" style={{ width: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{labelOf(by, r.k)}</span>
-        <b className="wn" style={{ width: 30 }}>{r.n}</b>
-        <span className="wbar" style={{ height: 10 }}><span className="wfill" style={{ width: `${(100 * r.n) / max}%` }}>
-          {[...r.m].map(([s, n]) => <span key={s} style={{ flex: n, background: colors[s] ?? "#9A9A9A" }} />)}</span></span>
-      </div>))}
+    {rows.map((r) => <BarRow key={r.k} label={labelOf(by, r.k)} n={r.n} max={max} segs={[...r.m].map(([s, n]) => ({ n, color: colors[s] ?? "#9A9A9A", label: segLabel(s) }))} onOpen={() => onOpen(`${title} · ${labelOf(by, r.k)}`, items.filter((i) => keyOf(i, by) === r.k))} />)}
     <div className="wlegend"><span>Bars show:</span>{Object.keys(colors).filter((c) => items.some((r) => seg(r) === c)).map((c) => <span key={c}><i style={{ background: colors[c] }} />{segLabel(c)}</span>)}</div>
   </>);
 }
@@ -377,6 +399,8 @@ function TeamStatus({ team, name, plane, onOpen }: { team: string; name: (u?: st
   const [tile, setTile] = useState<string | null>(null);
   const [prBy, setPrBy] = useState<By>("author");
   const [atBy, setAtBy] = useState<By>("author");
+  const [modal, setModal] = useState<{ title: string; rows: (Li | (PR & { author: string }))[] } | null>(null);
+  const show = (title: string, rows: (Li | (PR & { author: string }))[]) => setModal({ title, rows });
   if (!o.data) return <Loading error={o.error} />;
   const t = o.data, e = x.data;
   const one = <T extends object>(rows: T[], f: (r: T) => string) => (sel ? rows.filter((r) => f(r) === sel) : rows);
@@ -387,13 +411,13 @@ function TeamStatus({ team, name, plane, onOpen }: { team: string; name: (u?: st
   const auto = t.automation[sel || "all"];
   const tk = (k: { key: string; title: string }) => <><TicketKey k={k.key} plane={plane} arrow={false} /> {k.title}</>;
   const f1 = (u: string) => name(u).split(" ")[0];
-  const BELONGS: Record<string, string[]> = { eng: ["Workload"], qa: ["Workload", "Needs attention"], blocked: ["Blocked by"], prs: ["Open PRs"], tests: ["Automation"], ci: ["Open PRs"] };
+  const BELONGS: Record<string, string[]> = { eng: ["Sprint Workload"], qa: ["Sprint Workload", "Needs attention"], blocked: ["Blocked by"], prs: ["Open PRs"], tests: ["Automation"], ci: ["Open PRs"] };
   const lit = (w: string) => (tile ? BELONGS[tile].includes(w) : null);
-  const tileEl = (id: string | null, k: string, v: React.ReactNode, sub: React.ReactNode, color?: string) => (
+  const tileEl = (id: string | null, k: string, v: React.ReactNode, sub: React.ReactNode, color?: string, rows?: Li[] | (PR & { author: string })[]) => (
     <div className={"card tile" + (id ? " tilebtn" : "")} key={k} role={id ? "button" : undefined} tabIndex={id ? 0 : undefined} aria-pressed={id ? tile === id : undefined} title={id ? "Click to highlight its widgets" : undefined}
       onClick={id ? () => setTile(tile === id ? null : id) : undefined} onKeyDown={id ? (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) setTile(tile === id ? null : id); } : undefined}
       style={{ boxShadow: tile && tile === id ? "0 0 0 3px #4F46E5" : undefined }}>
-      <div className="k">{k}</div><div className="v" style={{ color }}>{v}</div><div className="k" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div></div>);
+      <div className="k">{k}</div>{rows ? <button className="v bignum" title="Click to see which ones" onClick={(ev) => { ev.stopPropagation(); show(k, rows); }} style={{ color }}>{v}</button> : <div className="v" style={{ color }}>{v}</div>}<div className="k" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div></div>);
   const keyOf = (r: { author?: string; assignee?: string; team: string; initiative: string | null; state?: string; status?: string }, by: string) =>
     by === "author" ? (r.author ?? r.assignee)! : by === "team" ? r.team : by === "initiative" ? r.initiative ?? "none" : (r.state ?? r.status)!;
   const labelOf = (by: string, k: string) => (by === "author" ? name(k) : by === "team" ? teamName(k) : by === "initiative" ? t.initiative_names[k] ?? "No initiative" : statusLabel(k));
@@ -403,9 +427,9 @@ function TeamStatus({ team, name, plane, onOpen }: { team: string; name: (u?: st
         {tileEl("eng", "Engineers", sel ? 1 : t.members.length,
           <select aria-label="Filter by engineer" value={sel} onClick={(ev) => ev.stopPropagation()} onChange={(ev) => setSel(ev.target.value)} style={{ maxWidth: "100%", padding: "2px 4px", fontSize: 13 }}>
             <option value="">All engineers</option>{t.members.map((m) => <option key={m.person.username} value={m.person.username}>{m.person.name}</option>)}</select>)}
-        {tileEl("qa", "QA ready", sum("qa"), "waiting for testing")}
-        {tileEl("blocked", "Blocked", blocked.length, `of ${sum("total")} sprint tickets`, blocked.length ? "#B42318" : undefined)}
-        {tileEl("prs", "Open PRs", prs.filter((r) => r.state === "open").length, `of ${prs.length} in the sprint`)}
+        {tileEl("qa", "QA ready", sum("qa"), "waiting for testing", undefined, members.flatMap((m) => m.qa_tickets))}
+        {tileEl("blocked", "Blocked", blocked.length, `of ${sum("total")} sprint tickets`, blocked.length ? "#B42318" : undefined, blocked)}
+        {tileEl("prs", "Open PRs", prs.filter((r) => r.state === "open").length, `of ${prs.length} in the sprint`, undefined, prs)}
         {tileEl(null, "Open bugs", e?.bugs.open ?? "…", e ? `${e.bugs.external} from customers · team` : "")}
         {tileEl("tests", "Tests passing", auto?.pass_pct == null ? "—" : `${auto.pass_pct}%`, `${auto?.total ?? 0} tests`, tone(auto?.pass_pct))}
         {tileEl("ci", "CI green", e?.ci.green_pct == null ? "—" : `${e.ci.green_pct}%`, e ? `${e.ci.runs} runs · team` : "", tone(e?.ci.green_pct))}
@@ -422,23 +446,22 @@ function TeamStatus({ team, name, plane, onOpen }: { team: string; name: (u?: st
         </Card>
         <Card title="Needs attention" n={attention.length} lit={lit("Needs attention")}>
           {attention.length === 0 ? <Empty>Nothing needs attention.</Empty> :
-            <GroupBars title="Tickets" items={attention} by={atBy} setBy={setAtBy} opts={BY_OPTS} keyOf={keyOf} labelOf={labelOf} seg={(r) => r.status} colors={ST_COLOR} segLabel={statusLabel} />}
+            <GroupBars title="Tickets" items={attention} by={atBy} setBy={setAtBy} opts={BY_OPTS} keyOf={keyOf} labelOf={labelOf} seg={(r) => r.status} colors={ST_COLOR} segLabel={statusLabel} onOpen={show} />}
         </Card>
-        <Card title="Workload" n={members.length} sub="sprint tickets" lit={lit("Workload")}>
-          {members.map((m) => (
-            <Row key={m.person.username} left={<b>{f1(m.person.name)}</b>} sub={`${m.done}/${m.total} done${m.blocked ? ` · ${m.blocked} blocked` : ""}`}
-              right={<span className="wbar" style={{ width: 80 }}><span className="wfill" style={{ width: "100%" }}>
-                {m.done > 0 && <span style={{ flex: m.done, background: "#2E7D5B" }} />}{m.blocked > 0 && <span style={{ flex: m.blocked, background: "#B42318" }} />}{m.total - m.done - m.blocked > 0 && <span style={{ flex: m.total - m.done - m.blocked, background: "#D9A400" }} />}
-              </span></span>} />))}
+        <Card title="Sprint Workload" n={members.length} sub="tickets by person" lit={lit("Sprint Workload")}>
+          {[...members].sort((x, y) => y.total - x.total).map((m) => <BarRow key={m.person.username} label={m.person.name} n={m.total} max={Math.max(1, ...members.map((x) => x.total))} onOpen={() => show(`Sprint tickets · ${m.person.name}`, m.tickets)}
+            segs={[{ n: m.done, color: "#2E7D5B", label: "Done" }, { n: m.blocked, color: "#B42318", label: "Blocked" }, { n: m.total - m.done - m.blocked, color: "#D9A400", label: "In progress or to do" }]} />)}
+          <div className="wlegend"><span>Bars show:</span><span><i style={{ background: "#2E7D5B" }} />Done</span><span><i style={{ background: "#B42318" }} />Blocked</span><span><i style={{ background: "#D9A400" }} />In progress or to do</span></div>
         </Card>
         <Card title="Open PRs" n={prs.length} sub="all in the sprint" lit={lit("Open PRs")}>
           {prs.length === 0 ? <Empty>No pull requests in this sprint.</Empty> :
-            <GroupBars title="PRs" items={prs} by={prBy} setBy={setPrBy} opts={BY_OPTS} keyOf={keyOf} labelOf={labelOf} seg={(r) => r.state} colors={PR_COLOR} segLabel={(k) => k[0].toUpperCase() + k.slice(1)} />}
+            <GroupBars title="PRs" items={prs} by={prBy} setBy={setPrBy} opts={BY_OPTS} keyOf={keyOf} labelOf={labelOf} seg={(r) => r.state} colors={PR_COLOR} segLabel={(k) => k[0].toUpperCase() + k.slice(1)} onOpen={show} />}
         </Card>
         <Card title="Automation" n={auto ? `${auto.total} tests` : undefined} sub="latest run" lit={lit("Automation")}>
           {auto && <ResultsPanel key={sel} groups={auto.groups} initial="owner" fit />}
         </Card>
       </div>
+      {modal && <ListModal title={modal.title} rows={modal.rows} onClose={() => setModal(null)} plane={plane} gitea={t.gitea} />}
     </>
   );
 }

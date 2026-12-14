@@ -134,7 +134,9 @@ def team_overview(team: str, session: Session = Depends(get_session)):
         w = views.person_work(m["username"], *args, None, blk)
         st = Counter(t["status"] for t in w["sprint_tickets"])
         rows.append({"person": m, "total": len(w["sprint_tickets"]), "done": st["done"], "blocked": st["blocked"], "ci": w["ci"]["pass_pct"],
-                     "qa": sum(1 for x in tk.values() if x.get("assignee") == m["username"] and x["status"] == "in_qa"), "now": next((t for t in w["sprint_tickets"] if t["status"] != "done"), None)})
+                     "qa": sum(1 for x in tk.values() if x.get("assignee") == m["username"] and x["status"] == "in_qa"),
+                     "qa_tickets": [{"key": x["key"], "title": x["title"], "status": x["status"], "assignee": x["assignee"]} for x in tk.values() if x.get("assignee") == m["username"] and x["status"] == "in_qa"],
+                     "tickets": [{**t, "assignee": m["username"]} for t in w["sprint_tickets"]], "now": next((t for t in w["sprint_tickets"] if t["status"] != "done"), None)})
         for i in w["initiatives"]:
             inits.setdefault(i["key"], {**i, "why": []})
         attention += [{**a, "assignee": m["username"]} for a in w["attention"]]
