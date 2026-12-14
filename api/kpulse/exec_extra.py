@@ -22,15 +22,15 @@ def group_tests(ran: list[dict], key: str) -> list[dict]:
 AREA_INITIATIVE = {"core-import": "2026-Q4-1-1", "scan-reliability": "2026-Q4-1-1", "web-reports": "2026-Q4-1-1", "core-assets": "2026-Q4-1-2", "core-org": "2026-Q4-1-3", "vuln-priority": "2026-Q4-1-3"}
 
 
-def person_automation(who: str, catalogue: list[dict], runs: list[dict], initiative: str | None = None) -> dict:
+def person_automation(who: "str | set[str]", catalogue: list[dict], runs: list[dict], initiative: str | None = None) -> dict:
     """The latest nightly run, narrowed to the tests a person owns (My Status) or to the tests of one initiative (its pop-up)."""
     last = max((r for r in runs if r.get("tests")), key=lambda r: r.get("started") or "", default=None)
     meta = {t["name"]: t for t in catalogue if not t.get("removed")}
-    mine = [{**meta[t["name"]], **t} for t in (last or {}).get("tests", []) if t["name"] in meta and (AREA_INITIATIVE.get(meta[t["name"]].get("initiative")) == initiative if initiative else meta[t["name"]].get("owner") == who)]
+    mine = [{**meta[t["name"]], **t} for t in (last or {}).get("tests", []) if t["name"] in meta and (AREA_INITIATIVE.get(meta[t["name"]].get("initiative")) == initiative if initiative else meta[t["name"]].get("owner") in ({who} if isinstance(who, str) else who))]
     ran = [t for t in mine if t["outcome"] != "not_run"]
     c = Counter(t["outcome"] for t in ran)
     return {"total": len(ran), "passed": c["passed"], "failed": c["failed"] + c["error"], "skipped": c["skipped"], "pass_pct": rate(c["passed"], len(ran)),
-            "run": (last or {}).get("started"), "groups": {k: group_tests(ran, k) for k in ("type", "category", "initiative", "team")},
+            "run": (last or {}).get("started"), "groups": {k: group_tests(ran, k) for k in ("type", "category", "initiative", "team") + (() if isinstance(who, str) else ("owner",))},
             "failing": [{"name": t["name"].split("::")[-1], "type": t.get("type")} for t in ran if t["outcome"] in ("failed", "error")][:5]}
 
 

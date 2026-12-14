@@ -9,6 +9,7 @@ import { day, statusClass, statusLabel, teamName, time } from "../format";
 import { TicketKey, linkify, planUrl, usePlane } from "../Plane";
 import { useApi } from "../useApi";
 import { Icon } from "../Icons";
+import { Ic } from "../GroupIcons";
 import { usePeople } from "../usePeople";
 import type { Tk } from "../Widgets";
 import WorkModal from "../WorkModal";
@@ -124,7 +125,7 @@ const Row = ({ left, sub, right }: { left: React.ReactNode; sub?: React.ReactNod
     </div>{right}</div>);
 const Pill = ({ s }: { s: string }) => <span className={`pill sm ${statusClass(s)}`}><Glyph k={s} size={11} /> {statusLabel(s)}</span>;
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="empty" style={{ margin: "4px 0 0" }}>{children}</p>;
-const ciMark = (ci: string | null) => ci === "success" ? <span className="ci ok">✓ CI</span> : ci === "failure" || ci === "error" ? <span className="ci bad">✗ CI</span> : ci ? <span className="ci">… CI</span> : null;
+const ciMark = (ci: string | null) => ci === "success" ? <span className="ci ok" title="The CI pipeline passed on this PR">✓ CI passed</span> : ci === "failure" || ci === "error" ? <span className="ci bad" title="The CI pipeline failed on this PR">✗ CI failed</span> : ci ? <span className="ci" title="The CI pipeline is still running">… CI running</span> : null;
 
 function Widgets({ w, name, plane, onOpen, who, owner, first, teams, viewer, onChange }: { onChange: () => void; w: Work; name: (u?: string | null) => string; plane: string; onOpen: (item: string) => void; who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
   const here = useLocation().pathname;
@@ -248,10 +249,10 @@ function Messages({ chat, url }: { chat: Chat; url: string }) {
 
 /** Things for this person to do. Anyone can add one, for this person or for a teammate or another team's manager; the person it is for,
  *  whoever added it, or an admin can tick or remove it. The add row sits at the bottom of the card. */
-function ActionCard({ who, owner, first, teams, viewer }: { who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
+function ActionCard({ who, owner, first, teams, viewer, persons, title = "Action items" }: { who: string; owner: string; first: string; teams: TeamRow[]; viewer: string; persons?: string[]; title?: string }) {
   const me = useMe();
   const { name, people } = usePeople();
-  const { data, reload } = useApi<Action[]>(`/api/actions?person=${who}`);
+  const { data, reload } = useApi<Action[]>(persons ? `/api/actions?persons=${persons.join(",")}` : `/api/actions?person=${who}`);
   const [text, setText] = useState("");
   const [target, setTarget] = useState(owner);
   const [err, setErr] = useState("");
@@ -272,7 +273,7 @@ function ActionCard({ who, owner, first, teams, viewer }: { who: string; owner: 
   const can = (a: Action) => !!me && (me.is_admin || me.username === a.person || me.username === a.created_by);
   const label = (u: string) => (u === viewer ? "Me" : name(u).split(" ")[0]);
   return (
-    <Card title="Action items" n={data ? `${open} open` : undefined} footer={<>
+    <Card title={title} n={data ? `${open} open` : undefined} footer={<>
       {err && <div className="error" role="alert" style={{ marginBottom: 6 }}>{err}</div>}
       {ok && <div className="k" role="status" style={{ marginBottom: 6, fontSize: 13 }}>{ok}</div>}
       <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
@@ -292,7 +293,7 @@ function ActionCard({ who, owner, first, teams, viewer }: { who: string; owner: 
             onChange={(e) => run(() => patch(`/api/actions/${a.id}`, { done: e.target.checked }))} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, textDecoration: a.done ? "line-through" : undefined, color: a.done ? "var(--muted)" : undefined }}>{a.text}</div>
-            <div className="k" style={{ fontSize: 13 }}>Added by {name(a.created_by)} · {day(a.created_at)}</div>
+            <div className="k" style={{ fontSize: 13 }}>{persons && <>For {name(a.person).split(" ")[0]} · </>}Added by {name(a.created_by)} · {day(a.created_at)}</div>
           </div>
           {can(a) && <button className="lnk2" aria-label={`Remove: ${a.text}`} onClick={() => run(() => del(`/api/actions/${a.id}`))}>×</button>}
         </div>))}
@@ -331,69 +332,82 @@ function UpdateForm({ team, onPosted, posted }: { team: string; onPosted: () => 
   );
 }
 
-type Over = { lead: string | null; sprint: { name: string } | null; totals: { total: number; done: number; blocked: number };
-  members: { person: Person; total: number; done: number; blocked: number; ci: number | null; now: Tk | null }[]; initiatives: Init[];
-  attention: (Tk & { reasons: string[]; assignee: string })[]; blocked: (Tk & { assignee: string; blocked_by: Blocker | null })[]; open_prs: (PR & { author: string })[]; gitea: string };
-type TeamExec = { health: { score: number }; bugs: { open: number; external: number }; ci: { green_pct: number | null; runs: number }; automation: { tests: number; pass_pct: number | null; groups: AutoGroups } };
+type Over = { lead: string | null; sprint: { name: string } | null; totals: { total: number; done: number; blocked: number; qa_ready: number };
+  members: { person: Person; total: number; done: number; blocked: number; qa: number; now: Tk | null }[]; initiatives: Init[]; initiative_names: Record<string, string>;
+  attention: (Tk & { reasons: string[]; assignee: string })[]; blocked: (Tk & { assignee: string; blocked_by: Blocker | null })[]; gitea: string;
+  open_prs: (PR & { author: string; initiative: string | null; team: string })[]; automation: Record<string, { total: number; pass_pct: number | null; groups: AutoGroups }> };
+type TeamExec = { bugs: { open: number; external: number }; ci: { green_pct: number | null; runs: number } };
 
-const Stat = ({ k, v, sub, color }: { k: string; v: React.ReactNode; sub?: string; color?: string }) => (
-  <div style={{ flex: "1 1 120px", minWidth: 0 }}><div className="k" style={{ fontSize: 12 }}>{k}</div><div className="v" style={{ fontSize: 28, color }}>{v}</div>{sub && <div className="k" style={{ fontSize: 12 }}>{sub}</div>}</div>);
+const tone = (n: number | null | undefined, good = 95, ok = 85) => (n == null ? undefined : n >= good ? "#2E7D5B" : n >= ok ? "#D9A400" : "#B42318");
 
-/** The manager's page: the whole team at once (sprint, blockers, idle work, PRs, quality), not one person's own work. */
+/** The manager's page: the whole team at once (sprint, blockers, idle work, PRs, quality), not one person's own work. Pick an engineer in the first tile to narrow it. */
 function TeamStatus({ team, name, plane, onOpen, who, owner, first, teams, viewer }: { team: string; name: (u?: string | null) => string; plane: string; onOpen: (item: string) => void; who: string; owner: string; first: string; teams: TeamRow[]; viewer: string }) {
   const o = useApi<Over>(`/api/teams/${encodeURIComponent(team)}/overview`);
   const x = useApi<TeamExec>(`/api/exec?team=${encodeURIComponent(team)}`);
   const here = useLocation().pathname;
+  const [sel, setSel] = useState("");
+  const [prBy, setPrBy] = useState<"author" | "initiative" | "team">("author");
   if (!o.data) return <Loading error={o.error} />;
-  const t = o.data, tot = t.totals, e = x.data;
-  const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
+  const t = o.data, e = x.data;
+  const one = <T extends object>(rows: T[], f: (r: T) => string) => (sel ? rows.filter((r) => f(r) === sel) : rows);
+  const blocked = one(t.blocked, (b) => b.assignee), attention = one(t.attention, (a) => a.assignee), prs = one(t.open_prs, (r) => r.author);
+  const members = sel ? t.members.filter((m) => m.person.username === sel) : t.members;
+  const sum = (k: "total" | "done" | "qa") => members.reduce((n, m) => n + m[k], 0);
+  const auto = t.automation[sel || "all"];
   const tk = (k: Tk) => <><TicketKey k={k.key} plane={plane} arrow={false} /> {k.title}</>;
-  const who1 = (u: string) => first_(name(u));
+  const f1 = (u: string) => name(u).split(" ")[0];
+  const tile = (k: string, v: React.ReactNode, sub: React.ReactNode, color?: string) => (
+    <div className="card tile" key={k}><div className="k">{k}</div><div className="v" style={{ color }}>{v}</div><div className="k" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div></div>);
+  const groups = new Map<string, typeof prs>();
+  prs.forEach((r) => { const g = prBy === "author" ? r.author : prBy === "initiative" ? r.initiative ?? "none" : r.team; groups.set(g, [...(groups.get(g) ?? []), r]); });
+  const gname = (g: string) => (prBy === "author" ? name(g) : prBy === "initiative" ? t.initiative_names[g] ?? "No initiative" : teamName(g));
   return (
-    <div className="widgets three">
-      <Card title={`${teamName(team)} team`} sub={t.sprint?.name} span>
-        <div className="row" style={{ gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-          <Stat k="Sprint done" v={`${pct(tot.done, tot.total)}%`} sub={`${tot.done} of ${tot.total} tickets`} />
-          <Stat k="Blocked" v={tot.blocked} sub="tickets" color={tot.blocked ? "#B42318" : undefined} />
-          <Stat k="Idle work" v={t.attention.length} sub="no recent update" color={t.attention.length ? "#D9A400" : undefined} />
-          <Stat k="Open PRs" v={t.open_prs.length} sub={`${t.open_prs.filter((r) => !r.reviewers.length).length} without a reviewer`} />
-          <Stat k="Open bugs" v={e?.bugs.open ?? "…"} sub={e ? `${e.bugs.external} from customers` : undefined} />
-          <Stat k="CI green" v={e?.ci.green_pct == null ? "—" : `${e.ci.green_pct}%`} sub={e ? `${e.ci.runs} runs` : undefined} />
-          <Stat k="Tests passing" v={e?.automation.pass_pct == null ? "—" : `${e?.automation.pass_pct}%`} sub={e ? `${e.automation.tests} tests` : undefined} />
-        </div>
-      </Card>
-      <Card title="Workload" n={t.members.length} sub="sprint tickets by person" span>
-        {t.members.map((m) => (
-          <Row key={m.person.username} left={<b>{m.person.name}</b>} sub={m.now ? tk(m.now) : "Nothing in this sprint"}
-            right={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <span className="k" style={{ fontSize: 12 }}>{m.done}/{m.total} done{m.blocked ? ` · ${m.blocked} blocked` : ""}</span>
-              <span className="wbar" style={{ width: 90 }}><span className="wfill" style={{ width: "100%" }}>
+    <>
+      <div className="itiles" aria-label="Team summary" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
+        {tile("Engineers", sel ? 1 : t.members.length,
+          <select aria-label="Filter by engineer" value={sel} onChange={(ev) => setSel(ev.target.value)} style={{ maxWidth: "100%", padding: "2px 4px", fontSize: 13 }}>
+            <option value="">All engineers</option>{t.members.map((m) => <option key={m.person.username} value={m.person.username}>{m.person.name}</option>)}</select>)}
+        {tile("QA ready", sum("qa"), "waiting for testing")}
+        {tile("Blocked", blocked.length, `of ${sum("total")} sprint tickets`, blocked.length ? "#B42318" : undefined)}
+        {tile("Open PRs", prs.length, `${prs.filter((r) => !r.reviewers.length).length} without a reviewer`)}
+        {tile("Open bugs", e?.bugs.open ?? "…", e ? `${e.bugs.external} from customers · team` : "")}
+        {tile("Tests passing", auto?.pass_pct == null ? "—" : `${auto.pass_pct}%`, `${auto?.total ?? 0} tests`, tone(auto?.pass_pct))}
+        {tile("CI green", e?.ci.green_pct == null ? "—" : `${e.ci.green_pct}%`, e ? `${e.ci.runs} runs · team` : "", tone(e?.ci.green_pct))}
+      </div>
+      <div className="widgets three" style={{ marginTop: 14 }}>
+        <Card title="Initiatives" n={t.initiatives.length}>
+          {t.initiatives.length === 0 ? <Empty>No open initiatives.</Empty> : t.initiatives.map((i) => (
+            <Row key={i.key} left={<GoLink className="lnk" style={{ fontSize: 14 }} title={i.text} href={itemHref(here, `initiative/${i.key}`)} onGo={() => onOpen(`initiative/${i.key}`)}>{i.short}</GoLink>}
+              sub={`Theme-${i.theme_no ?? "?"}`} right={i.status ? <Pill s={i.status} /> : <span className="pill idle">Planned</span>} />))}
+        </Card>
+        <Card title="Blocked" n={blocked.length}>
+          {blocked.length === 0 ? <Empty>Nothing is blocked.</Empty> : blocked.map((b) => (
+            <Row key={b.key} left={tk(b)} sub={b.blocked_by?.text} right={<span className="k" style={{ fontSize: 12 }}>{f1(b.assignee)}</span>} />))}
+        </Card>
+        <Card title="Needs attention" n={attention.length}>
+          {attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : attention.map((a) => (
+            <Row key={a.key} left={tk(a)} right={<span className="k" style={{ fontSize: 12 }}>{f1(a.assignee)} · {a.reasons[0].replace(/^No update for (\d+) days/, "$1 days idle")}</span>} />))}
+        </Card>
+        <Card title="Workload" n={members.length} sub="sprint tickets">
+          {members.map((m) => (
+            <Row key={m.person.username} left={<b>{f1(m.person.name)}</b>} sub={`${m.done}/${m.total} done${m.blocked ? ` · ${m.blocked} blocked` : ""}`}
+              right={<span className="wbar" style={{ width: 80 }}><span className="wfill" style={{ width: "100%" }}>
                 {m.done > 0 && <span style={{ flex: m.done, background: "#2E7D5B" }} />}{m.blocked > 0 && <span style={{ flex: m.blocked, background: "#B42318" }} />}{m.total - m.done - m.blocked > 0 && <span style={{ flex: m.total - m.done - m.blocked, background: "#D9A400" }} />}
-              </span></span></span>} />))}
-      </Card>
-      <Card title="Initiatives" n={t.initiatives.length}>
-        {t.initiatives.length === 0 ? <Empty>No open initiatives.</Empty> : t.initiatives.map((i) => (
-          <Row key={i.key} left={<GoLink className="lnk" style={{ fontSize: 14 }} title={i.text} href={itemHref(here, `initiative/${i.key}`)} onGo={() => onOpen(`initiative/${i.key}`)}>{i.short}</GoLink>}
-            sub={`Theme-${i.theme_no ?? "?"}`} right={i.status ? <Pill s={i.status} /> : <span className="pill idle">Planned</span>} />))}
-      </Card>
-      <Card title="Blocked" n={t.blocked.length}>
-        {t.blocked.length === 0 ? <Empty>Nothing is blocked on this team.</Empty> : t.blocked.map((b) => (
-          <Row key={b.key} left={tk(b)} sub={b.blocked_by?.text} right={<span className="k" style={{ fontSize: 12 }}>{who1(b.assignee)}</span>} />))}
-      </Card>
-      <Card title="Needs attention" n={t.attention.length}>
-        {t.attention.length === 0 ? <Empty>Nothing needs attention.</Empty> : t.attention.slice(0, 6).map((a) => (
-          <Row key={a.key} left={tk(a)} right={<span className="k" style={{ fontSize: 12 }}>{who1(a.assignee)} · {a.reasons[0].replace(/^No update for (\d+) days/, "$1 days idle")}</span>} />))}
-      </Card>
-      <Card title="Open PRs" n={t.open_prs.length}>
-        {t.open_prs.length === 0 ? <Empty>No open pull requests.</Empty> : t.open_prs.slice(0, 5).map((r) => (
-          <Row key={`${r.repo}#${r.number}`} left={<><a href={`${t.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>{r.repo}#{r.number}</b></a> {r.title}</>}
-            sub={`${who1(r.author)} · ${r.reviewers.length ? `reviewer ${r.reviewers.map(who1).join(", ")}` : "no reviewer yet"}`} right={ciMark(r.ci)} />))}
-      </Card>
-      <Card title="Automation" n={e ? `${e.automation.tests} tests` : undefined} sub="team, latest run">
-        {e ? <ResultsPanel groups={e.automation.groups} initial="type" fit /> : <Loading error={x.error} />}
-      </Card>
-      <ActionCard key={`${who}:${owner}`} who={who} owner={owner} first={first} teams={teams} viewer={viewer} />
-    </div>
+              </span></span>} />))}
+        </Card>
+        <Card title="Open PRs" n={prs.length} footer={<div className="row"><span className="k" style={{ fontSize: 12, fontWeight: 600 }}>Group by</span>
+          <span className="seg" role="group" aria-label="Group PRs by">{([["author", "Assignee", "person"], ["initiative", "Initiative", "target"], ["team", "Team", "team"]] as const).map(([k, l, ic]) => (
+            <button key={k} aria-pressed={prBy === k} aria-label={l} title={l} onClick={() => setPrBy(k)}><Ic n={ic} /></button>))}</span></div>}>
+          {prs.length === 0 ? <Empty>No open pull requests.</Empty> : [...groups].map(([g, rs]) => (
+            <div key={g}><div className="k" style={{ fontSize: 12, fontWeight: 600, marginTop: 4 }}>{gname(g)} · {rs.length}</div>
+              {rs.map((r) => <Row key={`${r.repo}#${r.number}`} left={<><a href={`${t.gitea}/${r.repo}/pulls/${r.number}`} target="_blank" rel="noopener noreferrer"><b>#{r.number}</b></a> {r.title}</>}
+                sub={r.reviewers.length ? `reviewer ${r.reviewers.map(f1).join(", ")}` : "no reviewer yet"} right={ciMark(r.ci)} />)}</div>))}
+        </Card>
+        <Card title="Automation" n={auto ? `${auto.total} tests` : undefined} sub="latest run">
+          {auto && <ResultsPanel key={sel} groups={auto.groups} initial="owner" fit />}
+        </Card>
+        <ActionCard key={`${who}:${owner}:${sel}`} title="Team action items" who={who} owner={owner} first={first} teams={teams} viewer={viewer} persons={sel ? [sel] : t.members.map((m) => m.person.username)} />
+      </div>
+    </>
   );
 }
-const first_ = (n: string) => n.split(" ")[0];

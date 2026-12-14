@@ -30,9 +30,9 @@ def mine_to_change(session: Session, aid: int, user: User) -> ActionItem:
     return a
 
 @router.get("/actions")
-def list_actions(person: str = "me", session: Session = Depends(get_session), user: User = Depends(current_user)):
+def list_actions(person: str = "me", persons: str = "", session: Session = Depends(get_session), user: User = Depends(current_user)):
     who = user.username if person == "me" else person
-    rows = session.query(ActionItem).filter_by(person=who).all()
+    rows = session.query(ActionItem).filter(ActionItem.person.in_(persons.split(","))).all() if persons else session.query(ActionItem).filter_by(person=who).all()
     open_ = sorted((a for a in rows if not a.done), key=lambda a: a.id)
     done = sorted((a for a in rows if a.done), key=lambda a: a.done_at or a.created_at, reverse=True)
     return [out(a) for a in open_ + done]

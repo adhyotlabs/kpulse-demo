@@ -131,7 +131,7 @@ def team_overview(team: str, session: Session = Depends(get_session)):
         w = views.person_work(m["username"], *args, None, blk)
         st = Counter(t["status"] for t in w["sprint_tickets"])
         rows.append({"person": m, "total": len(w["sprint_tickets"]), "done": st["done"], "blocked": st["blocked"], "ci": w["ci"]["pass_pct"],
-                     "now": next((t for t in w["sprint_tickets"] if t["status"] != "done"), None)})
+                     "qa": sum(1 for x in tk.values() if x.get("assignee") == m["username"] and x["status"] == "in_qa"), "now": next((t for t in w["sprint_tickets"] if t["status"] != "done"), None)})
         for i in w["initiatives"]:
             inits.setdefault(i["key"], {**i, "why": []})
         attention += [{**a, "assignee": m["username"]} for a in w["attention"]]
@@ -139,8 +139,16 @@ def team_overview(team: str, session: Session = Depends(get_session)):
         prs += [{**r, "author": m["username"]} for r in w["prs"] if r["state"] == "open"]
     sp = views.current_sprint(records(session, "plane", "sprint"), today())
     tot = {k: sum(r[k] for r in rows) for k in ("total", "done", "blocked")}
+    tot["qa_ready"] = sum(r["qa"] for r in rows)
+    cat, runs = records(session, "qa", "test"), records(session, "qa", "run")
+    auto = {"all": person_automation({m["username"] for m in members}, cat, runs), **{m["username"]: person_automation(m["username"], cat, runs) for m in members}}
+    ini_of = {x["key"]: x["initiative"] for x in views.dashboard(*args[:4], today(), {})["tickets"]}
+    for r in prs:  # what each PR belongs to, for the group-bys
+        t = tk.get(r.get("ticket") or "", {})
+        r["initiative"], r["team"] = ini_of.get(r.get("ticket")), t.get("team") or team
     return {"team": team, "lead": roles.get(team, {}).get("em"), "sprint": sp, "members": rows, "totals": tot, "initiatives": list(inits.values()),
-            "attention": attention, "blocked": blocked, "open_prs": sorted(prs, key=lambda r: r.get("updated") or "", reverse=True),
+            "attention": attention, "blocked": blocked, "open_prs": sorted(prs, key=lambda r: r.get("updated") or "", reverse=True), "automation": auto,
+            "initiative_names": {i["key"]: i.get("short") or i["text"] for i in args[1]},
             "plane": plane_base(), "gitea": f"{settings.gitea_public_url}/kpal", "synced_at": synced_at(session, "people", "plane", "gitea")}
 
 @router.get("/work/{kind}/{key}")
