@@ -12,7 +12,7 @@
    "imgs": [
     "slide"
    ],
-   "say": "KPulse is Kpal's company-pulse app. It reads tickets, git, CI, monitoring, tests and AI usage, and gives three groups one shared view: engineers, engineering managers, and leaders. A quick tour, one group at a time."
+   "say": "[cheerful] Quick question. Are we on track, or are we guessing? You know that Monday scramble. Tickets here, builds there, a spreadsheet nobody trusts. [excited] We got tired of it too. So we built KPulse. One app. Everything you need. Live. Whether you write the code, run the team, or run the company, it's built for you."
   },
   {
    "time": "0:19",
@@ -21,7 +21,7 @@
    "imgs": [
     "slide-engineers"
    ],
-   "say": "First, engineers."
+   "say": "[cheerful] Let's jump in. Engineers first."
   },
   {
    "time": "0:22",
@@ -30,7 +30,7 @@
    "imgs": [
     "mystatus.gif"
    ],
-   "say": "My Status is your own day: the initiatives you are on, what needs attention, what blocks you, sprint tickets with their CI state, and action items from your manager."
+   "say": "This is My Status. Your day, on one screen. What needs your attention. What's blocking you. Your sprint tickets, with their CI status right there. And the action items your manager gave you. No more digging."
   },
   {
    "time": "0:42",
@@ -39,7 +39,7 @@
    "imgs": [
     "playground.gif"
    ],
-   "say": "The Playground is where you ask for an initiative's current status. Its playbook tracks the initiative through four phases, and automatically pulls status from tickets, PRs and docs, so the answer is real-time, not a stale update. Ask: what is the status, any blockers, who is working on what."
+   "say": "[cheerful] Now, the fun part. The Playground. Pick an initiative and just ask. What's the status? Any blockers? Who's on what? Behind it is the playbook. It tracks the initiative through four phases, and pulls the status from tickets, PRs and docs on its own. So the answer is live, not last week's update."
   },
   {
    "time": "1:11",
@@ -48,7 +48,7 @@
    "imgs": [
     "slide-managers"
    ],
-   "say": "Next, engineering managers."
+   "say": "Now, engineering managers."
   },
   {
    "time": "1:15",
@@ -57,7 +57,7 @@
    "imgs": [
     "initiatives.gif"
    ],
-   "say": "Initiatives tracks every goal this quarter: team, owners, due date, and whether it is on track, at risk or off track. Open any row for its epics, tickets and release docs."
+   "say": "Initiatives is every goal this quarter, in one table. Team, owners, due date, and whether it's on track, at risk, or off track. Click any row, and you get the epics, the tickets, and the release docs."
   },
   {
    "time": "1:36",
@@ -66,7 +66,7 @@
    "imgs": [
     "dashboards.gif"
    ],
-   "say": "Dashboards break tasks and bugs down by status, priority, team or person, and show test results by initiative. Every bar opens the tickets behind it."
+   "say": "Dashboards slice the work however you like. By status, priority, team, or person. Every bar opens the tickets behind it. No more exporting to a spreadsheet."
   },
   {
    "time": "1:54",
@@ -75,7 +75,7 @@
    "imgs": [
     "teamstatus.gif"
    ],
-   "say": "For a manager, My Status becomes the team's status, and it replaces the Jira board. What is each initiative's status, where are we blocked, which tickets matter most: all on one page. It cuts scrum time by five times, so managers can focus on what is important."
+   "say": "[excited] And here's my favorite. For a manager, My Status becomes the team's status. It replaces the Jira board. Which initiative is at risk? Where are we blocked? Which tickets matter most? All on one page. Scrum time drops five times, so you can focus on what's important."
   },
   {
    "time": "2:22",
@@ -84,7 +84,7 @@
    "imgs": [
     "slide-leaders"
    ],
-   "say": "Finally, leaders."
+   "say": "And finally, leaders."
   },
   {
    "time": "2:26",
@@ -93,7 +93,7 @@
    "imgs": [
     "exec.gif"
    ],
-   "say": "The Executive Pulse is the company at a glance: health score, automation pass rate, customer bugs, AI attribution and uptime, with cards for CI, production monitoring and AI usage. Filter it by director, manager or team."
+   "say": "[cheerful] The Executive Pulse is the whole company at a glance. Health score. Automation pass rate. Customer bugs. AI attribution. Uptime. Then CI, production monitoring, and AI usage, one card each. Filter by director, manager, or team."
   },
   {
    "time": "2:49",
@@ -102,7 +102,7 @@
    "imgs": [
     "automation-page.gif"
    ],
-   "say": "Automation shows every test: pass rate, type, category, initiative and owner."
+   "say": "Automation shows every test. Pass rate by type, category, initiative, and owner."
   },
   {
    "time": "3:00",
@@ -111,7 +111,7 @@
    "imgs": [
     "settings.gif"
    ],
-   "say": "Behind it, Connections and Data sources show what feeds KPulse and when it last synced, and Teams shows who is in each group."
+   "say": "Behind the scenes, Connections and Data sources show what feeds KPulse, and when it last synced. Teams shows who's in each group."
   },
   {
    "time": "3:17",
@@ -120,17 +120,17 @@
    "imgs": [
     "slide"
    ],
-   "say": "That is KPulse: one set of facts, three views."
+   "say": "[cheerful] That's KPulse. One set of facts. Three views. Thanks for watching."
   }
  ],
  "needs": [
   {
-   "what": "Previews",
-   "why": "The animated previews are recorded from the live demo with the same zoom and clicks the video will use, at lower quality. The final video is sharper."
+   "what": "Voice",
+   "why": "Hannah (Groq Orpheus), delivery sped up 20%, with beats between ideas and a light music bed that dips under the voice."
   },
   {
-   "what": "Voice",
-   "why": "Groq Orpheus with vocal directions, or another voice. Your call."
+   "what": "Previews",
+   "why": "The animated previews are recorded from the live demo with the same zoom and clicks the video will use, at lower quality. The final video is sharper."
   },
   {
    "what": "Team shown",
@@ -139,10 +139,6 @@
   {
    "what": "Playground answer",
    "why": "The AI key is not working on the demo, so no live answer is shown; the clip clicks through the phases instead."
-  },
-  {
-   "what": "Pace",
-   "why": "13 scenes in 3:24: each page gets one breath. The Executive Pulse deep dive is parked as a separate, longer video."
   },
   {
    "what": "Your approval",

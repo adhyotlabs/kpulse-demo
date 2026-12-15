@@ -22,8 +22,8 @@ function One({ hi }: { hi: string | null }) {
   return (
     <div id="slide-1" style={{ aspectRatio: "16 / 9", containerType: "inline-size" }}><section style={frame}>
       <div style={{ fontSize: "1.4cqw", color: ACC, fontWeight: 600, letterSpacing: ".08em" }}>KPULSE</div>
-      <h2 style={{ ...display, fontSize: "3.6cqw", lineHeight: 1.1, marginTop: ".6cqw" }}>One page for how engineering is really doing</h2>
-      <div style={{ fontSize: "1.6cqw", color: MUTED, marginTop: ".6cqw" }}>Status used to live in many tools, so people chased screenshots and got two different numbers. KPulse reads them all and keeps one view current.</div>
+      <h2 style={{ ...display, fontSize: "3.6cqw", lineHeight: 1.1, marginTop: ".6cqw" }}>The pulse of engineering, for every role</h2>
+      <div style={{ fontSize: "1.6cqw", color: MUTED, marginTop: ".6cqw" }}>Status used to live in many tools, so people chased screenshots and got two different numbers. KPulse reads them all and keeps everyone on the same live view.</div>
       <div style={{ display: "flex", alignItems: "center", gap: "1.6cqw", margin: "1.8cqw 0" }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: ".8cqw", flex: 1 }}>
           {SOURCES.map(([x, t]) => <span key={x} style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 999, padding: ".5cqw 1.4cqw .5cqw .8cqw", fontSize: "1.5cqw", color: MUTED, display: "inline-flex", alignItems: "center", gap: ".6cqw" }}><Glyph w={2.2}>{t === "Automation" ? <span style={{ color: ACC, display: "flex", width: "100%" }}><Icon name="Automation" /></span> : <ToolIcon tool={t} />}</Glyph>{x}</span>)}
