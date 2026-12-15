@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { Loading, Page } from "../Shell";
 import { useApi } from "../useApi";
 
-type Board = { id: string; title: string; page: string; length: string; status: string; scenes: { time: string; focus: string; show: string; say: string }[]; needs: { what: string; why: string }[] };
+type Board = { id: string; title: string; page: string; length: string; status: string; scenes: { time: string; focus: string; show: string; imgs: string[]; say: string }[]; needs: { what: string; why: string }[] };
 
 /** Drafts for demo videos: the narration and what is on screen for each scene, and what is still needed before it can be built. */
 export default function Storyboard() {
@@ -30,7 +30,7 @@ export default function Storyboard() {
               <table>
                 <thead><tr><th>#</th><th>Time</th><th>Where</th><th>What I will show</th><th>Narration</th></tr></thead>
                 <tbody>{b.scenes.map((s, i) => (
-                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 130 }}>{s.focus}</td><td style={{ minWidth: 220 }}>{s.show}</td><td>{s.say}</td></tr>
+                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 130 }}>{s.focus}</td><td style={{ minWidth: 360, width: 420 }}>{s.imgs.map((m) => <a key={m} href={`/storyboard/${m}.png`} target="_blank" rel="noreferrer" title={s.show}><img src={`/storyboard/${m}.png`} alt={s.show} style={{ width: "100%", display: "block", border: "1px solid var(--line)", borderRadius: 8, marginBottom: 6 }} /></a>)}</td><td>{s.say}</td></tr>
                 ))}</tbody>
               </table>
             </div>

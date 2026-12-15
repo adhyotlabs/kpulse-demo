@@ -9,67 +9,101 @@
    "focus": "Slide: KPulse on one page (/slides)",
    "show": "The single baseline slide: why (many tools into one KPulse), then the three groups and their pages. Highlight Leaders last. The video comes back to this slide between clips (/slides?hi=engineers, managers, leaders).",
    "say": "Engineering data lives in a dozen places: tickets, git, CI, monitoring, AI tooling. To answer a simple question like are we on track, someone chases screenshots and asks around, and two people give two different numbers. KPulse pulls all of it into one place, kept current automatically, so everyone looks at the same facts. It serves three groups. Engineers get My Status, to see their own work, and the Playground, to ask questions of the data. Engineering managers get Initiatives, Dashboards, and the team status page. And leaders get the Executive Pulse. We'll start there.",
-   "time": "0:00"
+   "time": "0:00",
+   "imgs": [
+    "slide"
+   ]
   },
   {
    "focus": "Page: full /exec",
    "show": "The whole Executive Pulse page, slow zoom from the top-left. The 'fictional demo data, read-only' badge visible.",
    "say": "This is the Executive Pulse. Everything you'll see is fictional demo data, but the app is real: it reads from the ticketing, git, CI, monitoring and AI-usage tools.",
-   "time": "0:47"
+   "time": "0:47",
+   "imgs": [
+    "full"
+   ]
   },
   {
    "time": "1:02",
    "focus": "Filters: Director / EM / Team",
    "say": "At the top you can slice the whole page by director, engineering manager, or team. Every number below re-computes for that slice.",
-   "show": "Zoom on the three dropdowns. Pick one team and let the tiles re-compute, then reset to All."
+   "show": "Zoom on the three dropdowns. Pick one team and let the tiles re-compute, then reset to All.",
+   "imgs": [
+    "filters"
+   ]
   },
   {
    "time": "1:15",
    "focus": "KPI tiles",
    "say": "Five headline tiles. Health score, a single number out of a hundred. Automation pass rate across four hundred eighty-three tests. External bugs, the ones customers found, separate from internal ones. AI attribution. And production uptime.",
-   "show": "Zoom on the five tiles, highlighting each as it is named: Health score 90, Automation pass 92%, External bugs 4, AI attribution 32%, Prod uptime 99.95%."
+   "show": "Zoom on the five tiles, highlighting each as it is named: Health score 90, Automation pass 92%, External bugs 4, AI attribution 32%, Prod uptime 99.95%.",
+   "imgs": [
+    "tiles"
+   ]
   },
   {
    "time": "1:33",
    "focus": "AI attribution tile, then AI usage card",
    "say": "AI attribution is worth a moment. It doesn't say how much code AI wrote. It says how much of our AI spend we can account for: thirty-two percent of commits are tied to a ticket. The rest we can't explain, and that's the point of measuring it.",
-   "show": "Zoom on the AI attribution tile, then pan down to the AI usage card with its green and yellow bars."
+   "show": "Zoom on the AI attribution tile, then pan down to the AI usage card with its green and yellow bars.",
+   "imgs": [
+    "ai-tile",
+    "ai-usage"
+   ]
   },
   {
    "time": "1:58",
    "focus": "CS Issues card",
    "say": "Customer-facing quality. Open customer bugs, incidents, defect escape rate, and escalations, with created versus resolved by week, so you can see whether the backlog is shrinking.",
-   "show": "Zoom on the CS Issues card: open bugs, defect escape rate, then the created vs resolved bars."
+   "show": "Zoom on the CS Issues card: open bugs, defect escape rate, then the created vs resolved bars.",
+   "imgs": [
+    "cs"
+   ]
   },
   {
    "time": "2:12",
    "focus": "CI runs card",
    "say": "CI runs: seventy-three in thirty days, seventy-nine percent green. The failing services are listed underneath, so you know where to look first.",
-   "show": "Zoom on the CI runs donut (79% green), then the top failing services list."
+   "show": "Zoom on the CI runs donut (79% green), then the top failing services list.",
+   "imgs": [
+    "ci"
+   ]
   },
   {
    "time": "2:24",
    "focus": "Prod monitoring card",
    "say": "Production monitoring: five of six services healthy, uptime, incidents, and alert volume, with a per-service breakdown.",
-   "show": "Zoom on Prod monitoring: 5 of 6 healthy, the four small stat boxes, then the service list."
+   "show": "Zoom on Prod monitoring: 5 of 6 healthy, the four small stat boxes, then the service list.",
+   "imgs": [
+    "prod"
+   ]
   },
   {
    "time": "2:34",
    "focus": "Automation card (click the group-by icons)",
    "say": "Automation shows the test pyramid, and tests automated over time. Switch the grouping by type, category, initiative, team, or team member, and click any bar to see the actual tests behind it.",
-   "show": "Zoom on the Automation card. Click the group-by icons in turn (type, category, initiative, team, team member), then click one bar to open the tests behind it."
+   "show": "Zoom on the Automation card. Click the group-by icons in turn (type, category, initiative, team, team member), then click one bar to open the tests behind it.",
+   "imgs": [
+    "automation"
+   ]
   },
   {
    "time": "2:51",
    "focus": "AI usage card (click Model group-by)",
    "say": "And AI usage: tokens per day, split by team, by model from Bedrock, or by person, with green for attributed spend and yellow for unattributed.",
-   "show": "Zoom on AI usage. Click the Model group-by icon, show the bars, and point at the green and yellow legend."
+   "show": "Zoom on AI usage. Click the Model group-by icon, show the bars, and point at the green and yellow legend.",
+   "imgs": [
+    "ai-usage"
+   ]
   },
   {
    "time": "3:05",
    "focus": "Full page",
    "say": "From here, engineers can open My Status and the Playground, and managers can open Initiatives, Dashboards and their team's status. That's KPulse.",
-   "show": "Zoom back out to the full page, then a closing slide listing the sidebar pages."
+   "show": "Zoom back out to the full page, then a closing slide listing the sidebar pages.",
+   "imgs": [
+    "full"
+   ]
   }
  ],
  "needs": [
