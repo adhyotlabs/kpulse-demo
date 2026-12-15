@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { Loading, Page } from "../Shell";
 import { useApi } from "../useApi";
 
-type Board = { id: string; title: string; page: string; length: string; status: string; scenes: { time: string; focus: string; say: string }[]; needs: { what: string; why: string }[] };
+type Board = { id: string; title: string; page: string; length: string; status: string; scenes: { time: string; focus: string; show: string; say: string }[]; needs: { what: string; why: string }[] };
 
 /** Drafts for demo videos: the narration and what is on screen for each scene, and what is still needed before it can be built. */
 export default function Storyboard() {
@@ -28,9 +28,9 @@ export default function Storyboard() {
             </div>
             <div className="card">
               <table>
-                <thead><tr><th>#</th><th>Time</th><th>On screen</th><th>Narration</th></tr></thead>
+                <thead><tr><th>#</th><th>Time</th><th>Where</th><th>What I will show</th><th>Narration</th></tr></thead>
                 <tbody>{b.scenes.map((s, i) => (
-                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 150 }}>{s.focus}</td><td>{s.say}</td></tr>
+                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 130 }}>{s.focus}</td><td style={{ minWidth: 220 }}>{s.show}</td><td>{s.say}</td></tr>
                 ))}</tbody>
               </table>
             </div>
