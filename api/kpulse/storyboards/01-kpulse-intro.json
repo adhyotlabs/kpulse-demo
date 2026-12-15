@@ -2,7 +2,7 @@
  "id": "kpulse-intro",
  "title": "KPulse demo intro (all pages)",
  "page": "https://kpulse-demo.adhyotlabs.in/exec",
- "length": "about 3:03",
+ "length": "about 3:24",
  "status": "Draft",
  "scenes": [
   {
@@ -35,14 +35,14 @@
   {
    "time": "0:42",
    "focus": "Playground",
-   "show": "Click through the four phases of the initiative, then point at the question chips.",
+   "show": "Highlight the Playbook badge, then click through the four phases (Ingest, Test, Automate, Release) to show how status is pulled in; end on the question chips.",
    "imgs": [
     "playground.gif"
    ],
-   "say": "The Playground answers questions in plain English, scoped to an initiative: what is the status, any blockers, who is working on what. Grounded in tickets, PRs and docs."
+   "say": "The Playground is where you ask for an initiative's current status. Its playbook tracks the initiative through four phases, and automatically pulls status from tickets, PRs and docs, so the answer is real-time, not a stale update. Ask: what is the status, any blockers, who is working on what."
   },
   {
-   "time": "1:01",
+   "time": "1:11",
    "focus": "Slide: Engineering managers lit",
    "show": "Same slide, Managers outlined.",
    "imgs": [
@@ -51,7 +51,7 @@
    "say": "Next, engineering managers."
   },
   {
-   "time": "1:05",
+   "time": "1:15",
    "focus": "Initiatives",
    "show": "Zoom on the table, then open the first initiative to show its pop-up.",
    "imgs": [
@@ -60,7 +60,7 @@
    "say": "Initiatives tracks every goal this quarter: team, owners, due date, and whether it is on track, at risk or off track. Open any row for its epics, tickets and release docs."
   },
   {
-   "time": "1:26",
+   "time": "1:36",
    "focus": "Dashboards",
    "show": "Click the group-by icons on Tasks, then zoom on the Bugs widget.",
    "imgs": [
@@ -69,16 +69,16 @@
    "say": "Dashboards break tasks and bugs down by status, priority, team or person, and show test results by initiative. Every bar opens the tickets behind it."
   },
   {
-   "time": "1:44",
+   "time": "1:54",
    "focus": "My Status as a manager: team status",
-   "show": "Click the Blocked tile so the matching widgets light up, then zoom on Sprint Workload.",
+   "show": "Call-out text on screen: 'Replaces Jira boards. 5x less scrum time.' Click the Blocked tile so its widgets light up, then zoom on Initiatives, Blocked by and Needs attention.",
    "imgs": [
     "teamstatus.gif"
    ],
-   "say": "For a manager, My Status becomes the team's status: engineers, QA-ready work, blockers, open PRs and test results, with a filter for each engineer."
+   "say": "For a manager, My Status becomes the team's status, and it replaces the Jira board. What is each initiative's status, where are we blocked, which tickets matter most: all on one page. It cuts scrum time by five times, so managers can focus on what is important."
   },
   {
-   "time": "2:01",
+   "time": "2:22",
    "focus": "Slide: Leaders lit",
    "show": "Same slide, Leaders outlined.",
    "imgs": [
@@ -87,7 +87,7 @@
    "say": "Finally, leaders."
   },
   {
-   "time": "2:05",
+   "time": "2:26",
    "focus": "Executive Pulse",
    "show": "Zoom on the five tiles, then on CI runs and AI usage, then back out.",
    "imgs": [
@@ -96,7 +96,7 @@
    "say": "The Executive Pulse is the company at a glance: health score, automation pass rate, customer bugs, AI attribution and uptime, with cards for CI, production monitoring and AI usage. Filter it by director, manager or team."
   },
   {
-   "time": "2:28",
+   "time": "2:49",
    "focus": "Automation",
    "show": "Scroll the page, zoom on the group-by buttons.",
    "imgs": [
@@ -105,7 +105,7 @@
    "say": "Automation shows every test: pass rate, type, category, initiative and owner."
   },
   {
-   "time": "2:39",
+   "time": "3:00",
    "focus": "Settings: Connections, Data sources, Teams",
    "show": "Connections, then Data sources, then Teams.",
    "imgs": [
@@ -114,7 +114,7 @@
    "say": "Behind it, Connections and Data sources show what feeds KPulse and when it last synced, and Teams shows who is in each group."
   },
   {
-   "time": "2:56",
+   "time": "3:17",
    "focus": "Slide: closing",
    "show": "Back to the full slide.",
    "imgs": [
@@ -142,7 +142,7 @@
   },
   {
    "what": "Pace",
-   "why": "13 scenes in about 3:03: each page gets one breath. The Executive Pulse deep dive is parked as a separate, longer video."
+   "why": "13 scenes in 3:24: each page gets one breath. The Executive Pulse deep dive is parked as a separate, longer video."
   },
   {
    "what": "Your approval",
