@@ -1,0 +1,77 @@
+{
+ "id": "exec-intro",
+ "title": "Executive Pulse intro",
+ "page": "https://kpulse-demo.adhyotlabs.in/exec",
+ "length": "about 3:40",
+ "status": "Draft",
+ "scenes": [
+  {
+   "time": "0:00",
+   "focus": "Full page",
+   "say": "This is KPulse, the internal company-pulse app at Kpal. Everything you'll see is fictional demo data, but the app is real: it reads from our ticketing, git, CI, monitoring and AI-usage tools and puts them on one page. This is the Executive Pulse."
+  },
+  {
+   "time": "0:20",
+   "focus": "Filters: Director / EM / Team",
+   "say": "At the top you can slice the whole page by director, engineering manager, or team. Every number below re-computes for that slice."
+  },
+  {
+   "time": "0:35",
+   "focus": "KPI tiles",
+   "say": "Five headline tiles. Health score, a single number out of a hundred. Automation pass rate across four hundred eighty-three tests. External bugs, the ones customers found, separate from internal ones. AI attribution. And production uptime."
+  },
+  {
+   "time": "1:05",
+   "focus": "AI attribution tile, then AI usage card",
+   "say": "AI attribution is worth a moment. It doesn't say how much code AI wrote. It says how much of our AI spend we can account for: thirty-two percent of commits are tied to a ticket. The rest we can't explain, and that's the point of measuring it."
+  },
+  {
+   "time": "1:35",
+   "focus": "CS Issues card",
+   "say": "Customer-facing quality. Open customer bugs, incidents, defect escape rate, and escalations, with created versus resolved by week, so you can see whether the backlog is shrinking."
+  },
+  {
+   "time": "2:00",
+   "focus": "CI runs card",
+   "say": "CI runs: seventy-three in thirty days, seventy-nine percent green. The failing services are listed underneath, so you know where to look first."
+  },
+  {
+   "time": "2:20",
+   "focus": "Prod monitoring card",
+   "say": "Production monitoring: five of six services healthy, uptime, incidents, and alert volume, with a per-service breakdown."
+  },
+  {
+   "time": "2:40",
+   "focus": "Automation card (click the group-by icons)",
+   "say": "Automation shows the test pyramid, and tests automated over time. Switch the grouping by type, category, initiative, team, or team member, and click any bar to see the actual tests behind it."
+  },
+  {
+   "time": "3:10",
+   "focus": "AI usage card (click Model group-by)",
+   "say": "And AI usage: tokens per day, split by team, by model from Bedrock, or by person, with green for attributed spend and yellow for unattributed."
+  },
+  {
+   "time": "3:30",
+   "focus": "Full page",
+   "say": "From here you can open Initiatives, My Status for any person or team, or the Playground to ask questions of the data. That's KPulse."
+  }
+ ],
+ "needs": [
+  {
+   "what": "Voice",
+   "why": "Groq Orpheus again with vocal directions (it was flat last time), or another voice. Your call."
+  },
+  {
+   "what": "Output",
+   "why": "mp4 1920x1080 on your Desktop. Optionally hosted on the demo site with a Watch intro link."
+  },
+  {
+   "what": "Playground answer",
+   "why": "Optional closing question and answer. Needs the AI key, which is not working on the demo right now, so skipped by default."
+  },
+  {
+   "what": "Your approval of the narration",
+   "why": "Edit any line, or say go and I build it."
+  }
+ ]
+}

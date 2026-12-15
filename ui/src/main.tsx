@@ -10,6 +10,7 @@ import ExecPulse from "./pages/ExecPulse";
 import Initiatives from "./pages/Initiatives";
 import MyStatus from "./pages/MyStatus";
 import Playground from "./pages/Playground";
+import Storyboard from "./pages/Storyboard";
 import Teams from "./pages/Teams";
 import Shell from "./Shell";
 import "./theme.css";
@@ -22,6 +23,7 @@ const router = createBrowserRouter([{
     { path: "automation", element: <Automation /> },
     { path: "status/:username", element: <MyStatus /> },
     { path: "playground", element: <Playground /> },
+    { path: "storyboard", element: <Storyboard /> },
     { path: "exec", element: <ExecPulse /> },
     { path: "settings/connections", element: <Connections /> },
     { path: "settings/sources", element: <DataSources /> },
