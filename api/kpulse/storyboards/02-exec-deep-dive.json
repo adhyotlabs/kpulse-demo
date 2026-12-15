@@ -1,9 +1,9 @@
 {
- "id": "exec-intro",
- "title": "Executive Pulse intro",
+ "id": "exec-deep-dive",
+ "title": "Executive Pulse deep dive",
  "page": "https://kpulse-demo.adhyotlabs.in/exec",
  "length": "about 3:18",
- "status": "Draft",
+ "status": "Parked",
  "scenes": [
   {
    "focus": "Slide: KPulse on one page (/slides)",

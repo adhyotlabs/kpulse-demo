@@ -1,0 +1,152 @@
+{
+ "id": "kpulse-intro",
+ "title": "KPulse demo intro (all pages)",
+ "page": "https://kpulse-demo.adhyotlabs.in/exec",
+ "length": "about 3:03",
+ "status": "Draft",
+ "scenes": [
+  {
+   "time": "0:00",
+   "focus": "Slide: KPulse on one page",
+   "show": "Whole slide, nothing highlighted.",
+   "imgs": [
+    "slide"
+   ],
+   "say": "KPulse is Kpal's company-pulse app. It reads tickets, git, CI, monitoring, tests and AI usage, and gives three groups one shared view: engineers, engineering managers, and leaders. A quick tour, one group at a time."
+  },
+  {
+   "time": "0:19",
+   "focus": "Slide: Engineers lit",
+   "show": "Same slide, Engineers outlined, the others dimmed.",
+   "imgs": [
+    "slide-engineers"
+   ],
+   "say": "First, engineers."
+  },
+  {
+   "time": "0:22",
+   "focus": "My Status",
+   "show": "Slow zoom on Needs attention, Blocked by, then the sprint tickets with their CI state.",
+   "imgs": [
+    "mystatus.gif"
+   ],
+   "say": "My Status is your own day: the initiatives you are on, what needs attention, what blocks you, sprint tickets with their CI state, and action items from your manager."
+  },
+  {
+   "time": "0:42",
+   "focus": "Playground",
+   "show": "Click through the four phases of the initiative, then point at the question chips.",
+   "imgs": [
+    "playground.gif"
+   ],
+   "say": "The Playground answers questions in plain English, scoped to an initiative: what is the status, any blockers, who is working on what. Grounded in tickets, PRs and docs."
+  },
+  {
+   "time": "1:01",
+   "focus": "Slide: Engineering managers lit",
+   "show": "Same slide, Managers outlined.",
+   "imgs": [
+    "slide-managers"
+   ],
+   "say": "Next, engineering managers."
+  },
+  {
+   "time": "1:05",
+   "focus": "Initiatives",
+   "show": "Zoom on the table, then open the first initiative to show its pop-up.",
+   "imgs": [
+    "initiatives.gif"
+   ],
+   "say": "Initiatives tracks every goal this quarter: team, owners, due date, and whether it is on track, at risk or off track. Open any row for its epics, tickets and release docs."
+  },
+  {
+   "time": "1:26",
+   "focus": "Dashboards",
+   "show": "Click the group-by icons on Tasks, then zoom on the Bugs widget.",
+   "imgs": [
+    "dashboards.gif"
+   ],
+   "say": "Dashboards break tasks and bugs down by status, priority, team or person, and show test results by initiative. Every bar opens the tickets behind it."
+  },
+  {
+   "time": "1:44",
+   "focus": "My Status as a manager: team status",
+   "show": "Click the Blocked tile so the matching widgets light up, then zoom on Sprint Workload.",
+   "imgs": [
+    "teamstatus.gif"
+   ],
+   "say": "For a manager, My Status becomes the team's status: engineers, QA-ready work, blockers, open PRs and test results, with a filter for each engineer."
+  },
+  {
+   "time": "2:01",
+   "focus": "Slide: Leaders lit",
+   "show": "Same slide, Leaders outlined.",
+   "imgs": [
+    "slide-leaders"
+   ],
+   "say": "Finally, leaders."
+  },
+  {
+   "time": "2:05",
+   "focus": "Executive Pulse",
+   "show": "Zoom on the five tiles, then on CI runs and AI usage, then back out.",
+   "imgs": [
+    "exec.gif"
+   ],
+   "say": "The Executive Pulse is the company at a glance: health score, automation pass rate, customer bugs, AI attribution and uptime, with cards for CI, production monitoring and AI usage. Filter it by director, manager or team."
+  },
+  {
+   "time": "2:28",
+   "focus": "Automation",
+   "show": "Scroll the page, zoom on the group-by buttons.",
+   "imgs": [
+    "automation-page.gif"
+   ],
+   "say": "Automation shows every test: pass rate, type, category, initiative and owner."
+  },
+  {
+   "time": "2:39",
+   "focus": "Settings: Connections, Data sources, Teams",
+   "show": "Connections, then Data sources, then Teams.",
+   "imgs": [
+    "settings.gif"
+   ],
+   "say": "Behind it, Connections and Data sources show what feeds KPulse and when it last synced, and Teams shows who is in each group."
+  },
+  {
+   "time": "2:56",
+   "focus": "Slide: closing",
+   "show": "Back to the full slide.",
+   "imgs": [
+    "slide"
+   ],
+   "say": "That is KPulse: one set of facts, three views."
+  }
+ ],
+ "needs": [
+  {
+   "what": "Previews",
+   "why": "The animated previews are recorded from the live demo with the same zoom and clicks the video will use, at lower quality. The final video is sharper."
+  },
+  {
+   "what": "Voice",
+   "why": "Groq Orpheus with vocal directions, or another voice. Your call."
+  },
+  {
+   "what": "Team shown",
+   "why": "The manager page uses the Quality team (Anil Kamath), as you planned for the demo. Note its CI shows 35% green and 0 open bugs."
+  },
+  {
+   "what": "Playground answer",
+   "why": "The AI key is not working on the demo, so no live answer is shown; the clip clicks through the phases instead."
+  },
+  {
+   "what": "Pace",
+   "why": "13 scenes in about 3:03: each page gets one breath. The Executive Pulse deep dive is parked as a separate, longer video."
+  },
+  {
+   "what": "Your approval",
+   "why": "Edit any narration line or scene, then say go and I build it."
+  }
+ ]
+}
