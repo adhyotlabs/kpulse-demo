@@ -1,13 +1,40 @@
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Loading, Page } from "../Shell";
 import { useApi } from "../useApi";
 
 type Board = { id: string; title: string; page: string; length: string; status: string; scenes: { time: string; focus: string; show: string; imgs: string[]; say: string }[]; needs: { what: string; why: string }[] };
 
+/** An image over the page with zoom: width is a multiple of the fitted size; scroll to move around when zoomed. Esc or a click outside closes. */
+function Zoom({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  const [z, setZ] = useState(1);
+  const set = (v: number) => setZ(Math.min(5, Math.max(1, Math.round(v * 4) / 4)));
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); else if (e.key === "+" || e.key === "=") setZ((v) => Math.min(5, v + .5)); else if (e.key === "-") setZ((v) => Math.max(1, v - .5)); else if (e.key === "0") setZ(1); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  const b: React.CSSProperties = { border: "1px solid var(--line)", background: "#fff", borderRadius: 8, width: 36, height: 36, fontSize: 20, cursor: "pointer" };
+  return (
+    <div role="dialog" aria-label="Image zoom" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(42,36,32,.6)", zIndex: 50, display: "flex", flexDirection: "column", alignItems: "center", padding: 24, gap: 12 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 8, alignItems: "center", background: "#fff", borderRadius: 10, padding: 8 }}>
+        <button style={b} aria-label="Zoom out" onClick={() => set(z - .5)} disabled={z <= 1}>−</button>
+        <span style={{ minWidth: 56, textAlign: "center", fontWeight: 600 }}>{Math.round(z * 100)}%</span>
+        <button style={b} aria-label="Zoom in" onClick={() => set(z + .5)} disabled={z >= 5}>+</button>
+        <button style={{ ...b, width: "auto", padding: "0 12px", fontSize: 14 }} onClick={() => setZ(1)}>Fit</button>
+        <button style={{ ...b, width: "auto", padding: "0 12px", fontSize: 14 }} onClick={onClose}>Close</button>
+      </div>
+      <div onClick={(e) => e.stopPropagation()} style={{ overflow: "auto", background: "#fff", borderRadius: 10, width: "min(1200px, 92vw)", minHeight: 0 }}>
+        <img src={src} alt={alt} style={{ width: `${z * 100}%`, maxWidth: "none", display: "block" }} />
+      </div>
+    </div>
+  );
+}
+
 /** Drafts for demo videos: the narration and what is on screen for each scene, and what is still needed before it can be built. */
 export default function Storyboard() {
   const { data, error } = useApi<Board[]>("/api/storyboards");
   const [sp, setSp] = useSearchParams();
+  const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
   if (!data) return <Page title="Storyboard" wide><Loading error={error} /></Page>;
   const b = data.find((x) => x.id === sp.get("board")) ?? data[0];
   return (
@@ -30,7 +57,7 @@ export default function Storyboard() {
               <table>
                 <thead><tr><th>#</th><th>Time</th><th>Where</th><th>What I will show</th><th>Narration</th></tr></thead>
                 <tbody>{b.scenes.map((s, i) => (
-                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 130 }}>{s.focus}</td><td style={{ minWidth: 360, width: 420 }}>{s.imgs.map((m) => <a key={m} href={`/storyboard/${m}.png`} target="_blank" rel="noreferrer" title={s.show}><img src={`/storyboard/${m}.png`} alt={s.show} style={{ width: "100%", display: "block", border: "1px solid var(--line)", borderRadius: 8, marginBottom: 6 }} /></a>)}</td><td>{s.say}</td></tr>
+                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 130 }}>{s.focus}</td><td style={{ minWidth: 360, width: 420 }}>{s.imgs.map((m) => <a key={m} href={`/storyboard/${m}.png`} onClick={(e) => { e.preventDefault(); setZoom({ src: `/storyboard/${m}.png`, alt: s.show }); }} title={`${s.show} (click to zoom)`} style={{ cursor: "zoom-in" }}><img src={`/storyboard/${m}.png`} alt={s.show} style={{ width: "100%", display: "block", border: "1px solid var(--line)", borderRadius: 8, marginBottom: 6 }} /></a>)}</td><td>{s.say}</td></tr>
                 ))}</tbody>
               </table>
             </div>
@@ -41,6 +68,7 @@ export default function Storyboard() {
           </div>
         )}
       </div>
+      {zoom && <Zoom {...zoom} onClose={() => setZoom(null)} />}
     </Page>
   );
 }
