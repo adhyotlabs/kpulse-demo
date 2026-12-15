@@ -5,6 +5,7 @@ import { useApi } from "../useApi";
 
 type Board = { id: string; title: string; page: string; length: string; status: string; scenes: { time: string; focus: string; show: string; imgs: string[]; say: string }[]; needs: { what: string; why: string }[] };
 
+const still = (m: string) => (m.endsWith(".gif") ? m.replace(".gif", "-still.png") : f(m));  // a recording shows its first frame until it is clicked
 const f = (m: string) => (m.includes(".") ? m : `${m}.png`);  // "mystatus.gif" is a recording, "full" a still
 
 /** An image over the page with zoom: width is a multiple of the fitted size; scroll to move around when zoomed. Esc or a click outside closes. */
@@ -59,7 +60,7 @@ export default function Storyboard() {
               <table>
                 <thead><tr><th>#</th><th>Time</th><th>Where</th><th>What I will show</th><th>Narration</th></tr></thead>
                 <tbody>{b.scenes.map((s, i) => (
-                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 130 }}>{s.focus}</td><td style={{ minWidth: 360, width: 420 }}>{s.imgs.map((m) => <a key={m} href={`/storyboard/${f(m)}`} onClick={(e) => { e.preventDefault(); setZoom({ src: `/storyboard/${f(m)}`, alt: s.show }); }} title={`${s.show} (click to zoom)`} style={{ cursor: "zoom-in" }}><img src={`/storyboard/${f(m)}`} alt={s.show} style={{ width: "100%", display: "block", border: "1px solid var(--line)", borderRadius: 8, marginBottom: 6 }} /></a>)}</td><td>{s.say}</td></tr>
+                  <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "nowrap" }}>{s.time}</td><td style={{ minWidth: 130 }}>{s.focus}</td><td style={{ minWidth: 360, width: 420 }}>{s.imgs.map((m) => <a key={m} href={`/storyboard/${f(m)}`} onClick={(e) => { e.preventDefault(); setZoom({ src: `/storyboard/${f(m)}`, alt: s.show }); }} title={`${s.show} (click to ${m.endsWith(".gif") ? "play" : "zoom"})`} style={{ cursor: "zoom-in" }}><span style={{ position: "relative", display: "block", marginBottom: 6 }}><img src={`/storyboard/${still(m)}`} alt={s.show} style={{ width: "100%", display: "block", border: "1px solid var(--line)", borderRadius: 8 }} />{m.endsWith(".gif") && <span aria-hidden="true" style={{ position: "absolute", left: 10, bottom: 10, background: "rgba(42,36,32,.82)", color: "#fff", borderRadius: 999, padding: "3px 12px 3px 10px", fontSize: 13, fontWeight: 600 }}>▶ Play</span>}</span></a>)}</td><td>{s.say}</td></tr>
                 ))}</tbody>
               </table>
             </div>
